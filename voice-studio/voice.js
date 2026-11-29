@@ -15,7 +15,7 @@
   const FALLBACK = {
     enabled: false, textTools: false, freeWords: 300, maxWordsPerGeneration: 800, payments: false,
     styles: [
-      { id: 'normal', label: 'Normal' }, { id: 'narration', label: 'Narration' }, { id: 'news', label: 'News' },
+      { id: 'auto', label: '✨ Auto', note: 'AI picks the style' }, { id: 'normal', label: 'Normal' }, { id: 'narration', label: 'Narration' }, { id: 'news', label: 'News' },
       { id: 'conversational', label: 'Conversational', acting: true }, { id: 'emotional', label: 'Emotional', acting: true },
       { id: 'comedy', label: 'Comedy', acting: true }, { id: 'motivational', label: 'Motivational', acting: true },
       { id: 'whisper', label: 'Whisper', acting: true },
@@ -34,13 +34,17 @@
   const PART_WORDS = 750;
   const AUTO_RETRIES = 3;
 
-  // Same rule as the server: each word once, and 8 letters count as at least one word.
+  // Same rule as the server: each word once, 8 letters count as at least one word, and every 2 characters of
+  // Chinese, Japanese, Korean or Thai (written without spaces) count as a word.
+  const CJK_THAI = /[\u0e00-\u0e7f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff]/gu;
   function billableWords(text) {
     const t = String(text || '').trim();
     if (!t) return 0;
-    const words = t.split(/\s+/).filter(Boolean).length;
-    const letters = t.replace(/\s+/g, '').length;
-    return Math.max(words, Math.ceil(letters / 8));
+    const cjk = (t.match(CJK_THAI) || []).length;
+    const rest = t.replace(CJK_THAI, ' ');
+    const words = rest.split(/\s+/).filter(Boolean).length;
+    const letters = rest.replace(/\s+/g, '').length;
+    return Math.max(words, Math.ceil(letters / 8)) + Math.ceil(cjk / 2);
   }
 
   async function post(action, body) {
@@ -243,7 +247,7 @@
   async function saveJob(job) {
     try {
       await idbSet('job', {
-        savedAt: Date.now(), fullText: job.fullText, base: job.base, style: job.style, voice: job.voice, dialect: job.dialect,
+        savedAt: Date.now(), fullText: job.fullText, base: job.base, style: job.style, voice: job.voice, age: job.age, intensity: job.intensity, dialect: job.dialect,
         parts: job.parts.map((p) => ({ text: p.text, words: p.words, fileName: p.fileName, done: p.done, blob: p.blob || null })),
       });
     } catch { /* private mode or storage full: the job still works, it just is not kept */ }
@@ -270,6 +274,10 @@
     if (styleInput) styleInput.checked = true;
     const voiceInput = document.querySelector(`input[name="voice"][value="${job.voice}"]`);
     if (voiceInput) voiceInput.checked = true;
+    const ageInput = document.querySelector(`input[name="age"][value="${job.age || 'adult'}"]`);
+    if (ageInput) ageInput.checked = true;
+    const intensityInput = document.querySelector(`input[name="intensity"][value="${selected('intensity') || 'natural'}"]`);
+    if (intensityInput) intensityInput.checked = true;
     if (job.dialect) $('#dialect').value = job.dialect;
     buildRows(job);
     job.parts.forEach((p, i) => { if (p.done) showPartReady(job, i, p.blob); });
@@ -362,7 +370,7 @@
     try {
       response = await fetch(API + 'generate', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: state.token, text: part.text, style: job.style, voice: job.voice, dialect: job.dialect }),
+        body: JSON.stringify({ token: state.token, text: part.text, style: job.style, voice: job.voice, age: job.age, intensity: job.intensity, dialect: job.dialect }),
       });
     } catch {
       throw Object.assign(new Error('Could not reach the server.'), { code: 'NETWORK' });
@@ -477,9 +485,26 @@
     state.urls.forEach((u) => URL.revokeObjectURL(u));
     state.urls = [];
     const base = fileBase();
+    // Auto: the AI reads the text once and picks the style (and how strongly to act it) for every part.
+    let style = selected('style');
+    let intensity = selected('intensity') || 'natural';
+    if (style === 'auto') {
+      status('Reading your text to choose the best style…');
+      try {
+        const chosen = await post('auto', { token: state.token, text: text.slice(0, 2000) });
+        if (!chosen.ok || !chosen.style) throw new Error(chosen.error || 'no style');
+        style = chosen.style;
+        intensity = chosen.intensity || 'natural';
+        const label = state.config.styles.find((item) => item.id === style)?.label || style;
+        status(`Auto chose: ${label}${chosen.reason ? ` (${chosen.reason})` : ''}. Making your voice…`);
+      } catch {
+        style = text.length > 400 ? 'narration' : 'normal';
+        status('Could not read the text, so a plain style was used. Making your voice…');
+      }
+    }
     const job = {
       fullText: text, base,
-      style: selected('style'), voice: selected('voice'), dialect: $('#dialect').value,
+      style, voice: selected('voice'), age: selected('age'), intensity, dialect: $('#dialect').value,
       parts: texts.map((t, i) => ({ text: t, words: billableWords(t), done: false, fileName: texts.length > 1 ? `${base}-${i + 1}.wav` : `${base}.wav` })),
       rows: [],
     };
