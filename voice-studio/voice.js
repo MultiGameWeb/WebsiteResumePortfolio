@@ -13,6 +13,7 @@
 
   // Shown before the config loads, and if it cannot load.
   const FALLBACK = {
+    multipliers: { flash: 1.5, lite: 1, sarvam: 1 },
     enabled: false, textTools: false, freeWords: 300, maxWordsPerGeneration: 800, payments: false,
     styles: [
       { id: 'auto', label: '✨ Auto', note: 'AI picks the style' }, { id: 'normal', label: 'Normal' }, { id: 'narration', label: 'Narration' }, { id: 'news', label: 'News' },
@@ -46,6 +47,18 @@
     const letters = rest.replace(/\s+/g, '').length;
     return Math.max(words, Math.ceil(letters / 8)) + Math.ceil(cjk / 2);
   }
+
+  // Words charged: the stronger voice engine (acting styles, accents, ages) uses more words per word, plain styles
+  // in Indian languages (Sarvam) use 1. The server decides; this estimate follows the same rule.
+  function rateFor(text, style, age, dialect) {
+    const m = state.config.multipliers || { flash: 1.5, lite: 1 };
+    const acting = Boolean(state.config.styles.find((item) => item.id === style)?.acting);
+    if (acting || (age && age !== 'adult') || (dialect && dialect !== 'none')) return m.flash;
+    const indic = (String(text).match(/[\u0900-\u0d7f]/g) || []).length;
+    const latin = (String(text).match(/[A-Za-z]/g) || []).length;
+    return indic > latin ? 1 : m.lite;
+  }
+  const chargedWords = (text, style, age, dialect) => Math.ceil(billableWords(text) * rateFor(text, style, age, dialect));
 
   async function post(action, body) {
     const response = await fetch(API + action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
@@ -163,7 +176,7 @@
 
   function updateCount() {
     const text = $('#script').value;
-    const words = billableWords(text);
+    const words = chargedWords(text, selected('style'), selected('age'), $('#dialect').value);
     const parts = words ? splitParts(text).length : 0;
     const info = $('#wordInfo');
     info.textContent = !words ? '0 words' : parts > 1 ? `${fmt(words)} words · ${parts} parts (~5–6 min each)` : `${fmt(words)} word${words === 1 ? '' : 's'}`;
@@ -180,6 +193,10 @@
     renderDialects();
     renderPacks();
     $('#textTools').hidden = !c.textTools;
+    const m = c.multipliers || { flash: 1.5, lite: 1 };
+    const hint = $('#rateHint');
+    hint.hidden = m.flash <= 1 && m.lite <= 1;
+    hint.textContent = `Words used: acting styles (Emotional, Horror, Comedy…), accents and Child, Teen, Young or Senior voices need the stronger voice engine, so each word counts as ${m.flash} words. Plain styles in Indian languages count 1 word per word${m.lite > 1 ? `; plain styles in other languages count ${m.lite}` : ''}. The button shows the exact number before you make the voice.`;
     const banner = $('#offBanner');
     banner.hidden = c.enabled;
     banner.textContent = c.enabled ? '' : 'Text to Voice is opening very soon. You can try the page now; making voices will switch on shortly.';
@@ -386,6 +403,7 @@
     part.done = true;
     showPartReady(job, index, blob);
     setWords(response.headers.get('X-Words-Left'));
+    part.words = Number(response.headers.get('X-Words-Used')) || part.words;
     await saveJob(job);
   }
 
@@ -473,10 +491,11 @@
     const text = $('#script').value.trim();
     if (!text) { status('Please type or paste some text first.', 'error'); return; }
     const texts = splitParts(text);
-    const total = texts.reduce((sum, t) => sum + billableWords(t), 0);
+    const cost = (t, style = selected('style')) => chargedWords(t, style, selected('age'), $('#dialect').value);
+    const total = texts.reduce((sum, t) => sum + cost(t), 0);
     if (state.words !== null && total > state.words) {
       let fitCount = 0;
-      texts.reduce((sum, t) => { sum += billableWords(t); if (sum <= state.words) fitCount += 1; return sum; }, 0);
+      texts.reduce((sum, t) => { sum += cost(t); if (sum <= state.words) fitCount += 1; return sum; }, 0);
       const fit = texts.length > 1 && fitCount ? ` (enough for ${fitCount} part${fitCount === 1 ? '' : 's'})` : '';
       status(`This needs ${fmt(total)} words but you have ${fmt(state.words)}${fit}. Buy a pack below to continue.`, 'error');
       $('#packs').scrollIntoView({ behavior: 'smooth' });
@@ -505,7 +524,7 @@
     const job = {
       fullText: text, base,
       style, voice: selected('voice'), age: selected('age'), intensity, dialect: $('#dialect').value,
-      parts: texts.map((t, i) => ({ text: t, words: billableWords(t), done: false, fileName: texts.length > 1 ? `${base}-${i + 1}.wav` : `${base}.wav` })),
+      parts: texts.map((t, i) => ({ text: t, words: cost(t, style), done: false, fileName: texts.length > 1 ? `${base}-${i + 1}.wav` : `${base}.wav` })),
       rows: [],
     };
     buildRows(job);
@@ -711,6 +730,7 @@
 
   $('#script').addEventListener('input', updateCount);
   $('#generateBtn').addEventListener('click', generate);
+  for (const selector of ['#styles', '#ages', '#dialect']) $(selector).addEventListener('change', updateCount);
   $('#stopBtn').addEventListener('click', () => { state.stop = true; status('Stopping after this part…'); });
   $('#continueBtn').addEventListener('click', () => { if (state.job && !state.running) { state.job.parts.forEach((p) => { p.retries = 0; }); runJob(state.job); } });
   $('#downloadAll').addEventListener('click', downloadAll);

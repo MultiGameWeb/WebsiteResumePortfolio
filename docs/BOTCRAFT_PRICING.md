@@ -103,3 +103,15 @@ Nothing may cost us more than it earns. What is in place, and what to set before
 6. **Profit report.** Admin, tab "Profit" (and in each bot's panel): for the last 30 days, credits used, what they are worth (Rs 0.20 each), our estimated AI cost (tokens at the published rates, voice answers Rs 0.25 each, studio photos Rs 3.6 each), the margin, and a LOSS flag, worst shops first. Rates can be changed with PROFIT_USD_TO_INR, PROFIT_IN_USD_PER_M, PROFIT_OUT_USD_PER_M, PROFIT_CREDIT_INR, PROFIT_VOICE_TTS_INR, PROFIT_STUDIO_INR. Replies answered by Groq are priced at Gemini rates (the tokens are not split by provider), which overstates their cost.
 Not counted in the profit report: hosting and storage (Rs 101 a year, inside the package price), the payment gateway fee and GST, and the setup chat (inside the build price).
 Still open: online payment, the 2027 text-to-speech price rise (voice may need 4 credits then), and checking the real tokens per reply after deployment.
+
+## Text to Voice pricing (checked November 2026)
+Packs (INR): 1K words Rs 49, 2K Rs 79, 5K Rs 179, 10K Rs 349, 25K Rs 849 (about Rs 34 to 49 per 1,000 words). 300 free words per wallet, 2 free wallets per internet connection a day, 20,000 words a day across everyone as a spending cap.
+Our cost per 1,000 spoken words (Rs 90 to the dollar, 25 to 32 audio tokens a second, English 150 words a minute, Telugu worst case 110): Gemini Flash-Lite TTS $6 per 1M audio tokens until 31 December 2026 (Rs 5.4 to 9.4), Flash $9 (Rs 8.1 to 14.1). From 1 January 2027 Google doubles both (Flash up to Rs 28.3). Sarvam's price was not checked.
+To keep a margin, words are charged by the engine a voice needs:
+- Plain styles (Normal, Narration, News) in Indian languages use Sarvam: 1 word per word.
+- Plain styles in other languages use Flash-Lite: 1 word per word (1.25 from 1 January 2027).
+- Acting styles (Emotional, Horror, Comedy ...), accents, and Child, Teen, Young and Senior voices use Flash: 1.5 words per word (2 from 1 January 2027).
+- Chinese, Japanese, Korean and Thai count 2 characters as 1 word.
+The page shows the exact number of words before Make voice, and the rule in a hint. The rise date and the rates can be changed with VOICE_RATE_RISE_DATE, VOICE_MULT_FLASH and VOICE_MULT_LITE (the server tells the page which rates apply).
+Worst case after the rise (25K pack, Telugu, Flash): Rs 34 x 2 = Rs 68 income per 1,000 spoken words against Rs 28.3 cost (about 58% margin before the payment fee). In 2026 the same case earns about 72%.
+The auto style, rewrite and translate tools are text calls of a few paise each and stay free (a daily limit per wallet applies).
