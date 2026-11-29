@@ -182,7 +182,47 @@ export const DIALECTS = {
   uk_irish: accent("English (UK & more)", "Irish", "Irish English"),
   uk_welsh: accent("English (UK & more)", "Welsh", "Welsh English"),
   australian: accent("English (UK & more)", "Australian", "Australian English"),
-  canadian: accent("English (UK & more)", "Canadian", "Canadian English")
+  canadian: accent("English (UK & more)", "Canadian", "Canadian English"),
+  ru_standard: accent("Russian", "Russian (Moscow, standard)", "standard Moscow Russian"),
+  mandarin: accent("Chinese", "Mandarin (Beijing, standard)", "standard Beijing Mandarin Chinese"),
+  cantonese: accent("Chinese", "Cantonese (Hong Kong)", "Hong Kong Cantonese"),
+  taiwan_mandarin: accent("Chinese", "Taiwanese Mandarin", "Taiwanese Mandarin Chinese"),
+  es_spain: accent("Spanish, French, German", "Spanish (Spain)", "Castilian Spanish from Spain"),
+  es_mexico: accent("Spanish, French, German", "Spanish (Mexico)", "Mexican Spanish"),
+  fr_france: accent("Spanish, French, German", "French (France)", "Parisian French"),
+  de_german: accent("Spanish, French, German", "German (standard)", "standard High German"),
+  ar_gulf: accent("Arabic, Japanese, Korean", "Arabic (Gulf)", "Gulf Arabic"),
+  ar_egyptian: accent("Arabic, Japanese, Korean", "Arabic (Egyptian)", "Egyptian Arabic"),
+  ja_tokyo: accent("Arabic, Japanese, Korean", "Japanese (Tokyo)", "standard Tokyo Japanese"),
+  ko_seoul: accent("Arabic, Japanese, Korean", "Korean (Seoul)", "standard Seoul Korean")
+};
+
+// Voice age. Anything but adult needs the acting engine (Gemini), which follows a description of the voice; Sarvam
+// has one adult male and one adult female voice. The base voice is a Gemini voice that sounds closest to the age
+// (names from Google's voice list: Leda youthful, Puck upbeat, Zephyr bright, Aoede breezy, Orus firm, Gacrux mature,
+// Algenib gravelly). If Google refuses a name, the adult voice is used with the same description.
+export const AGES = {
+  child: { label: "Child", note: "About 8 years old" },
+  teen: { label: "Teen", note: "About 15" },
+  young: { label: "Young", note: "Early 20s" },
+  adult: { label: "Adult", note: "Default" },
+  senior: { label: "Senior", note: "Elderly, 70s" }
+};
+const AGE_VOICES = {
+  child: { female: "Leda", male: "Puck" },
+  teen: { female: "Zephyr", male: "Zubenelgenubi" },
+  young: { female: "Aoede", male: "Orus" },
+  senior: { female: "Gacrux", male: "Algenib" }
+};
+const agePrompt = (age, gender) => {
+  const girl = gender === "male" ? "boy" : "girl";
+  const woman = gender === "male" ? "man" : "woman";
+  return {
+    child: `Speak exactly like a ${girl} about 8 years old: a high, bright, small voice with a child's natural energy and rhythm, simple clear speech`,
+    teen: `Speak like a ${gender === "male" ? "teenage boy" : "teenage girl"} about 15 years old: youthful and fresh, a little casual`,
+    young: `Speak like a young ${woman} in their early twenties: lively, fresh and natural`,
+    senior: `Speak like an elderly ${woman} in their seventies: a slower pace, softer and a little husky, warm, with the age clearly audible in the voice`
+  }[age] || "";
 };
 
 const VOICES = {
@@ -192,7 +232,10 @@ const VOICES = {
 
 const LANGUAGES = {
   en: "English", te: "Telugu", hi: "Hindi", ta: "Tamil", kn: "Kannada", ml: "Malayalam",
-  bn: "Bengali", mr: "Marathi", gu: "Gujarati", pa: "Punjabi"
+  bn: "Bengali", mr: "Marathi", gu: "Gujarati", pa: "Punjabi",
+  // World languages: Gemini reads these from the text itself (it finds the language), so no script detection is needed.
+  ru: "Russian", zh: "Chinese (Mandarin)", es: "Spanish", fr: "French", de: "German", ar: "Arabic",
+  ja: "Japanese", ko: "Korean", pt: "Portuguese", id: "Indonesian", tr: "Turkish", it: "Italian"
 };
 
 // Unicode blocks of the scripts Sarvam reads, with its language code.
@@ -278,12 +321,17 @@ export function cleanText(value) {
 
 // Words are what users understand. Long words (or text without spaces) also
 // cost more audio, so 8 letters count as at least one word.
+// Chinese, Japanese, Korean and Thai are written without spaces and one character is about half an English word of
+// speech, so every 2 such characters count as a word (the rest of the text is counted as before).
+const CJK_THAI = /[\u0e00-\u0e7f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff]/gu;
 export function billableWords(text) {
   const t = cleanText(text);
   if (!t) return 0;
-  const words = t.split(/\s+/).filter(Boolean).length;
-  const letters = t.replace(/\s+/g, "").length;
-  return Math.max(words, Math.ceil(letters / 8));
+  const cjk = (t.match(CJK_THAI) || []).length;
+  const rest = t.replace(CJK_THAI, " ");
+  const words = rest.split(/\s+/).filter(Boolean).length;
+  const letters = rest.replace(/\s+/g, "").length;
+  return Math.max(words, Math.ceil(letters / 8)) + Math.ceil(cjk / 2);
 }
 
 // The Indian script most of the letters are written in, or "" (Latin / other).
@@ -330,13 +378,17 @@ export function chunkText(text, max = CHUNK_CHARS) {
 }
 
 // Which engine, model, voice and style prompt to use.
-export function planVoice({ style, voice, dialect, lang, available }) {
+export function planVoice({ style, voice, dialect, age, lang, available }) {
   const s = STYLES[style] || STYLES.normal;
   const d = DIALECTS[dialect] && dialect !== "none" ? DIALECTS[dialect] : null;
   const gender = voice === "male" ? "male" : "female";
-  const prompt = [s.prompt, d?.prompt].filter(Boolean).join(". ");
+  const ageId = AGES[age] && age !== "adult" ? age : "adult";
+  const prompt = [ageId === "adult" ? "" : agePrompt(ageId, gender), s.prompt, d?.prompt].filter(Boolean).join(". ");
   let engine;
-  if (s.engine === "auto" && !d) {
+  if (ageId !== "adult") {
+    // Only Gemini can act an age; without it there is no honest way to make this voice.
+    engine = available.gemini ? "gemini-flash" : null;
+  } else if (s.engine === "auto" && !d) {
     engine = lang && available.sarvam ? "sarvam" : available.gemini ? "gemini-lite" : null;
   } else {
     engine = available.gemini ? "gemini-flash" : lang && available.sarvam ? "sarvam" : null;
@@ -346,7 +398,9 @@ export function planVoice({ style, voice, dialect, lang, available }) {
     engine,
     prompt,
     lang,
-    voiceName: engine === "sarvam" ? VOICES.sarvam[gender] : VOICES.gemini[gender],
+    age: ageId,
+    voiceName: engine === "sarvam" ? VOICES.sarvam[gender] : (ageId !== "adult" ? AGE_VOICES[ageId][gender] : VOICES.gemini[gender]),
+    fallbackVoiceName: ageId !== "adult" ? VOICES.gemini[gender] : null,
     fallback: s.engine === "acting" && engine === "sarvam"
   };
 }
@@ -475,6 +529,12 @@ async function geminiTts(env, plan, text) {
   try {
     return await geminiTtsModel(env, plan, text, primary, 2);
   } catch (error) {
+    // Google refused the age voice's name: use the adult voice with the same description of the age.
+    if (error.badRequest && plan.fallbackVoiceName && plan.voiceName !== plan.fallbackVoiceName) {
+      plan.voiceName = plan.fallbackVoiceName;
+      plan.voiceFellBack = true;
+      return geminiTtsModel(env, plan, text, primary, 2);
+    }
     if (classifyFailure(error) === "CREDITS" || error.badRequest) throw error;
     plan.usedBackup = true;
     return geminiTtsModel(env, plan, text, backup, 4);
@@ -752,6 +812,7 @@ function configReply(env, country) {
     packs: Object.entries(PACKS).map(([id, p]) => ({ id, ...p, amount: packPrice(id, currency), currency })),
     styles: Object.entries(STYLES).map(([id, st]) => ({ id, label: st.label, note: st.note, group: st.group, acting: st.engine === "acting" })),
     dialects: Object.entries(DIALECTS).map(([id, d]) => ({ id, label: d.label, group: d.group })),
+    ages: Object.entries(AGES).map(([id, a]) => ({ id, label: a.label, note: a.note })),
     languages: Object.entries(LANGUAGES).map(([id, label]) => ({ id, label }))
   };
 }
@@ -809,8 +870,8 @@ export async function handleVoiceStudioRoute(request, env, url, ctx) {
       if (words > MAX_WORDS_PER_GENERATION) return reply({ ok: false, error: `Please keep one voice under ${MAX_WORDS_PER_GENERATION} words. Split longer scripts into parts.` }, 413, origin);
       const style = STYLES[body.style] ? body.style : "normal";
       const lang = detectLanguage(text);
-      const plan = planVoice({ style, voice: body.voice, dialect: body.dialect, lang, available: engines(env) });
-      if (!plan) return reply({ ok: false, error: lang ? "Voice is not set up yet. Please try again later." : "This style needs Indian-language text right now (English voices are coming soon)." }, 503, origin);
+      const plan = planVoice({ style, voice: body.voice, dialect: body.dialect, age: body.age, lang, available: engines(env) });
+      if (!plan) return reply({ ok: false, error: AGES[body.age] && body.age !== "adult" ? "Child, teen, young and senior voices need the Gemini voice engine, which is not set up yet. Please try Adult or try again later." : "Voice is not set up yet. Please try again later." }, 503, origin);
 
       if (!(await takeWords(db, token, words))) {
         return reply({ ok: false, error: `This needs ${words} words but you have ${balance} left. Buy a pack to continue.`, code: "NO_WORDS", needed: words, words: balance }, 402, origin);

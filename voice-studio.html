@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f1016">
-<meta name="description" content="AI Text to Voice: paste text in Telugu, Hindi, English and 8 more languages and get a natural voice in the same language. 27 styles from emotional to reel hooks, and 45+ accents from across India, the US and the UK. 300 words free.">
+<meta name="description" content="AI Text to Voice: paste text in Telugu, Hindi, English and 20+ more languages and get a natural voice in the same language. 27 styles from emotional to reel hooks, and 45+ accents from across India, the US and the UK. 300 words free.">
 <meta name="robots" content="index,follow">
 <link rel="canonical" href="https://multigameweb.github.io/WebsiteResumePortfolio/voice-studio.html">
 <meta property="og:title" content="AI Text to Voice | SiteCraft">
@@ -17,7 +17,7 @@
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Sora:wght@600;700;800&family=Noto+Sans+Telugu:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="global.css">
 <link rel="stylesheet" href="site-navigation.css">
-<link rel="stylesheet" href="voice-studio/voice.css">
+<link rel="stylesheet" href="voice-studio/voice.css?v=3">
 </head>
 <body class="vs-page">
 
@@ -25,12 +25,12 @@
  <section class="vs-hero vs-wrap">
   <span class="vs-pill"><i aria-hidden="true"></i>New · AI Text to Voice</span>
   <h1>Your script. <span class="vs-grad">Your accent.</span></h1>
-  <p class="vs-lead">Paste text in Telugu, Hindi, English or 8 more languages. Get a natural voice in the same language, ready to download for your Reels, Shorts and YouTube videos.</p>
+  <p class="vs-lead">Paste text in Telugu, Hindi, English or 20+ more languages. Get a natural voice in the same language, ready to download for your Reels, Shorts and YouTube videos.</p>
   <ul class="vs-chips" aria-label="Highlights">
    <li><b id="freeWordsChip">300</b> words free</li>
-   <li>11 languages</li>
-   <li>27 styles</li>
-   <li>45+ accents · India, US, UK</li>
+   <li>20+ languages</li>
+   <li>27 styles · 5 ages</li>
+   <li>55+ accents · India, US, UK, Russia, China</li>
    <li>No login</li>
   </ul>
  </section>
@@ -72,6 +72,16 @@
      <legend class="vs-label">Style</legend>
      <div id="styles" role="radiogroup"></div>
     </fieldset>
+    <fieldset class="vs-age">
+     <legend class="vs-label">Age</legend>
+     <div class="vs-seg" role="radiogroup" id="ages">
+      <label><input type="radio" name="age" value="child"><span>Child</span></label>
+      <label><input type="radio" name="age" value="teen"><span>Teen</span></label>
+      <label><input type="radio" name="age" value="young"><span>Young</span></label>
+      <label><input type="radio" name="age" value="adult" checked><span>Adult</span></label>
+      <label><input type="radio" name="age" value="senior"><span>Senior</span></label>
+     </div>
+    </fieldset>
     <div class="vs-row">
      <fieldset>
       <legend class="vs-label">Voice</legend>
@@ -85,7 +95,7 @@
       <select id="dialect"></select>
      </div>
     </div>
-    <p class="vs-hint" id="engineHint">Pick an accent that matches your script's language: Telangana for Telugu, Bambaiya for Hindi, Southern US for English. Accents change how it sounds; “Make it spoken” can also change the words.</p>
+    <p class="vs-hint" id="engineHint">Pick an accent that matches your script's language: Telangana for Telugu, Bambaiya for Hindi, Southern US for English. Child, Teen, Young and Senior voices are acted by the AI, so they use the stronger voice engine; they are character voices and never copy a real person, so please do not use them to mislead anyone or to harm a child. Russian, Chinese, Spanish, Arabic, Japanese, Korean and other languages: just paste your text in that language. Accents change how it sounds; “Make it spoken” can also change the words.</p>
     <label class="vs-label vs-file" for="fileName">File name</label>
     <input id="fileName" maxlength="60" placeholder="e.g. episode-12" autocomplete="off">
     <p class="vs-hint">Parts download as <b>name-1.wav</b>, <b>name-2.wav</b>…</p>
@@ -138,6 +148,6 @@
 </main>
 
 <script src="site-navigation.js"></script>
-<script src="voice-studio/voice.js" defer></script>
+<script src="voice-studio/voice.js?v=2" defer></script>
 </body>
 </html>

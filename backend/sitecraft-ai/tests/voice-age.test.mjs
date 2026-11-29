@@ -1,0 +1,42 @@
+// Text to Voice: voice ages, world languages and how their words are counted.
+import { AGES, DIALECTS, billableWords, detectLanguage, planVoice, synthesize } from '../voice-studio.js';
+let pass = 0, fail = 0;
+const ok = (name, cond, extra = '') => { cond ? pass++ : fail++; console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${cond ? '' : '  -> ' + extra}`); };
+const both = { sarvam: true, gemini: true };
+const plan = (o) => planVoice({ style: 'normal', voice: 'female', dialect: 'none', lang: 'te-IN', available: both, ...o });
+
+ok('five ages: child, teen, young, adult, senior', Object.keys(AGES).join() === 'child,teen,young,adult,senior');
+const adult = plan({});
+ok('adult keeps the old behaviour (Sarvam for Telugu, the same voice names)', adult.engine === 'sarvam' && adult.voiceName === 'priya' && adult.age === 'adult' && plan({ voice: 'male' }).voiceName === 'shubh' && plan({ lang: '' }).voiceName === 'Kore' && plan({ lang: '', voice: 'male' }).voiceName === 'Charon');
+for (const age of ['child', 'teen', 'young', 'senior']) for (const voice of ['female', 'male']) {
+  const p = plan({ age, voice });
+  ok(`${age} ${voice}: the acting engine, its own voice, a description of the age, and the adult voice kept as fallback`, p.engine === 'gemini-flash' && p.voiceName && p.voiceName !== p.fallbackVoiceName && /Speak (exactly )?like/.test(p.prompt) && p.fallbackVoiceName === (voice === 'male' ? 'Charon' : 'Kore'), JSON.stringify(p));
+}
+ok('child girl and child boy are described differently', /girl/.test(plan({ age: 'child' }).prompt) && /boy/.test(plan({ age: 'child', voice: 'male' }).prompt));
+ok('senior man and senior woman are described differently', /elderly woman/.test(plan({ age: 'senior' }).prompt) && /elderly man/.test(plan({ age: 'senior', voice: 'male' }).prompt));
+ok('an age is combined with the style and the accent', /Speak like an elderly/.test(plan({ age: 'senior', style: 'emotional', dialect: 'telangana' }).prompt) && /heartfelt/.test(plan({ age: 'senior', style: 'emotional', dialect: 'telangana' }).prompt) && /Telangana/.test(plan({ age: 'senior', style: 'emotional', dialect: 'telangana' }).prompt));
+ok('without the Gemini engine an age voice is refused (never a wrong adult voice)', plan({ age: 'child', available: { sarvam: true, gemini: false } }) === null);
+ok('an unknown age is treated as adult', plan({ age: 'martian' }).age === 'adult');
+
+ok('Russian and Chinese are in the accent list', DIALECTS.ru_standard && DIALECTS.mandarin && DIALECTS.cantonese && DIALECTS.es_mexico && DIALECTS.ar_gulf && DIALECTS.ja_tokyo && DIALECTS.ko_seoul);
+ok('Russian and Chinese text goes to Gemini (it finds the language itself)', detectLanguage('Привет, добро пожаловать') === '' && detectLanguage('你好，欢迎光临') === '' && plan({ lang: detectLanguage('Привет, добро пожаловать') }).engine === 'gemini-lite');
+ok('Russian text is counted by words', billableWords('Привет, добро пожаловать в наш магазин') === 6);
+const chinese = '你好，欢迎来到我们的商店，今天有很多优惠。'; // 17 characters
+ok('Chinese is counted by 2 characters a word, not 8 (so it is not undercharged)', billableWords(chinese) >= 9 && billableWords('今天天气很好我们去公园玩吧') === 7, `${billableWords(chinese)} ${billableWords('今天天气很好我们去公园玩吧')}`);
+ok('Japanese, Korean and Thai are counted that way too', billableWords('こんにちは今日はいい天気ですね') >= 7 && billableWords('안녕하세요 오늘 날씨가 좋네요') >= 6 && billableWords('สวัสดีครับวันนี้อากาศดีมาก') >= 7);
+ok('English counting is unchanged', billableWords('hello world this is a test') === 6 && billableWords('extraordinarilylongwordwithoutspacesxx') === 5);
+
+// A made-up WAV (one second of silence) to stand in for Google's answer
+const wav = (() => { const data = new Uint8Array(48000), b = new Uint8Array(44 + data.length), v = new DataView(b.buffer); const w = (at, t) => { for (let i = 0; i < 4; i++) b[at + i] = t.charCodeAt(i); }; w(0, 'RIFF'); v.setUint32(4, 36 + data.length, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 24000, true); v.setUint32(28, 48000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, data.length, true); b.set(data, 44); return Buffer.from(b).toString('base64'); })();
+const realFetch = globalThis.fetch; const sent = [];
+globalThis.fetch = async (url, init) => { const body = JSON.parse(init.body); sent.push(body.generationConfig.speechConfig.voiceConfig.voice); if (body.generationConfig.speechConfig.voiceConfig.voice === 'Algenib') return new Response('{"error":{"message":"Voice not found"}}', { status: 400 }); return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/wav', data: wav } }] } }] }), { status: 200 }); };
+const senior = plan({ age: 'senior', voice: 'male', lang: '' });
+const out = await synthesize({ VOICE_GEMINI_API_KEY: 'k' }, senior, 'Hello there.');
+ok('if Google refuses the senior voice name, the adult voice is used with the same description', sent.join() === 'Algenib,Charon' && senior.voiceFellBack === true && out && out.length > 44, sent.join());
+sent.length = 0;
+const girl = plan({ age: 'child', voice: 'female', lang: '' });
+await synthesize({ VOICE_GEMINI_API_KEY: 'k' }, girl, 'Hi!');
+ok('a working age voice is used as chosen', sent.join() === 'Leda' && !girl.voiceFellBack, sent.join());
+globalThis.fetch = realFetch;
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);
