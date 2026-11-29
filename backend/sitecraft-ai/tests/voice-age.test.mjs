@@ -1,5 +1,5 @@
 // Text to Voice: voice ages, world languages and how their words are counted.
-import { AGES, DIALECTS, billableWords, detectLanguage, planVoice, synthesize } from '../voice-studio.js';
+import { AGES, DIALECTS, INTENSITIES, STYLES, billableWords, chooseStyle, detectLanguage, guessStyle, planVoice, synthesize } from '../voice-studio.js';
 let pass = 0, fail = 0;
 const ok = (name, cond, extra = '') => { cond ? pass++ : fail++; console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${cond ? '' : '  -> ' + extra}`); };
 const both = { sarvam: true, gemini: true };
@@ -25,6 +25,31 @@ const chinese = '你好，欢迎来到我们的商店，今天有很多优惠。
 ok('Chinese is counted by 2 characters a word, not 8 (so it is not undercharged)', billableWords(chinese) >= 9 && billableWords('今天天气很好我们去公园玩吧') === 7, `${billableWords(chinese)} ${billableWords('今天天气很好我们去公园玩吧')}`);
 ok('Japanese, Korean and Thai are counted that way too', billableWords('こんにちは今日はいい天気ですね') >= 7 && billableWords('안녕하세요 오늘 날씨가 좋네요') >= 6 && billableWords('สวัสดีครับวันนี้อากาศดีมาก') >= 7);
 ok('English counting is unchanged', billableWords('hello world this is a test') === 6 && billableWords('extraordinarilylongwordwithoutspacesxx') === 5);
+
+// ---- horror and suspense are calmer; acting strength; Auto ----
+ok('horror and suspense are described as calm and restrained, not as spooky or dramatic acting', /calm/.test(STYLES.horror.prompt) && /no exaggerated/.test(STYLES.horror.prompt) && /never theatrical/.test(STYLES.suspense.prompt) && !/dramatic pauses and rising tension|spooky and eerie, slow and chilling/.test(STYLES.horror.prompt + STYLES.suspense.prompt));
+ok('three acting strengths: subtle, natural (adds nothing), strong', Object.keys(INTENSITIES).join() === 'subtle,natural,strong' && INTENSITIES.natural.prompt === '');
+const horrorNatural = plan({ style: 'horror', lang: '' }), horrorSubtle = plan({ style: 'horror', lang: '', intensity: 'subtle' }), horrorStrong = plan({ style: 'horror', lang: '', intensity: 'strong' });
+ok('subtle and strong change an acting style; natural leaves it as it is', /subtle and understated/.test(horrorSubtle.prompt) && /bold, expressive/.test(horrorStrong.prompt) && horrorNatural.prompt === STYLES.horror.prompt && plan({ style: 'horror', lang: '', intensity: 'natural' }).prompt === STYLES.horror.prompt);
+const normalStrong = plan({ style: 'normal', intensity: 'strong' });
+ok('a plain style (Normal) is not changed by the strength, and still uses Sarvam for Telugu', normalStrong.engine === 'sarvam' && normalStrong.prompt === STYLES.normal.prompt);
+ok('an unknown strength is ignored', plan({ style: 'comedy', lang: '', intensity: 'extreme' }).prompt === STYLES.comedy.prompt);
+
+const samples = [
+  ['The ghost walked through the haunted graveyard at midnight.', 'horror'], ['The detective found a clue and the suspect vanished.', 'suspense'],
+  ['Breaking news: the minister said the government will announce it.', 'news'], ['Order now! Limited time offer, free delivery on every sale.', 'ad'],
+  ['Once upon a time a little rabbit lived in a kingdom of carrots.', 'kids'], ['Never give up on your dream. Success needs hard work and discipline.', 'motivational'],
+  ['Today we will learn how to make tea, step by step.', 'explainer'], ['దేవుడు మనల్ని కాపాడుతాడు. ప్రార్థన చేద్దాం.', 'devotional'], ['అనగనగా ఒక రాజు ఉండేవాడు.', 'kids'], ['यह भूत की कहानी है।', 'horror'],
+];
+for (const [text, expected] of samples) ok(`Auto without the AI: "${text.slice(0, 40)}…" is ${expected}`, guessStyle(text).style === expected, guessStyle(text).style);
+ok('Auto without the AI: ordinary short text is Normal, a long ordinary text is Narration', guessStyle('Hello, how are you today?').style === 'normal' && guessStyle('The river runs slowly through the old town. '.repeat(15)).style === 'narration');
+ok('horror and suspense start subtle, other styles natural', guessStyle('The ghost walked in the graveyard.').intensity === 'subtle' && guessStyle('Order now, big sale!').intensity === 'natural');
+let aiCalls = 0;
+const viaAi = await chooseStyle({}, 'A long quiet story about a village and its river.', async (env, key, request) => { aiCalls++; ok('the AI is told the styles, in what language to read and how to answer', /narration: Narration/.test(request.system) && /any language/.test(request.system) && request.schema.required.includes('style'), request.system.slice(0, 80)); return { style: 'documentary', intensity: 'subtle', reason: 'calm factual story' }; });
+ok('Auto with the AI: its style, strength and reason are used', viaAi.style === 'documentary' && viaAi.intensity === 'subtle' && viaAi.by === 'ai' && viaAi.reason === 'calm factual story');
+ok('Auto with the AI: a style that does not exist falls back to the word check', (await chooseStyle({}, 'The ghost walked in the graveyard.', async () => ({ style: 'made_up', intensity: 'strong', reason: 'x' }))).by === 'words');
+ok('Auto with the AI: an AI failure falls back to the word check', (await chooseStyle({}, 'Order now, big sale!', async () => { throw new Error('busy'); })).style === 'ad');
+ok('Auto with the AI: an unknown strength becomes natural', (await chooseStyle({}, 'text', async () => ({ style: 'news', intensity: 'loudest', reason: '' }))).intensity === 'natural');
 
 // A made-up WAV (one second of silence) to stand in for Google's answer
 const wav = (() => { const data = new Uint8Array(48000), b = new Uint8Array(44 + data.length), v = new DataView(b.buffer); const w = (at, t) => { for (let i = 0; i < 4; i++) b[at + i] = t.charCodeAt(i); }; w(0, 'RIFF'); v.setUint32(4, 36 + data.length, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 24000, true); v.setUint32(28, 48000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, data.length, true); b.set(data, 44); return Buffer.from(b).toString('base64'); })();

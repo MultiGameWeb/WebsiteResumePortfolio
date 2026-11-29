@@ -17,7 +17,7 @@
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Sora:wght@600;700;800&family=Noto+Sans+Telugu:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="global.css">
 <link rel="stylesheet" href="site-navigation.css">
-<link rel="stylesheet" href="voice-studio/voice.css?v=3">
+<link rel="stylesheet" href="voice-studio/voice.css?v=4">
 </head>
 <body class="vs-page">
 
@@ -72,6 +72,14 @@
      <legend class="vs-label">Style</legend>
      <div id="styles" role="radiogroup"></div>
     </fieldset>
+    <fieldset class="vs-age vs-intensity">
+     <legend class="vs-label">Acting strength</legend>
+     <div class="vs-seg" role="radiogroup" id="intensities">
+      <label><input type="radio" name="intensity" value="subtle"><span>Subtle</span></label>
+      <label><input type="radio" name="intensity" value="natural" checked><span>Natural</span></label>
+      <label><input type="radio" name="intensity" value="strong"><span>Strong</span></label>
+     </div>
+    </fieldset>
     <fieldset class="vs-age">
      <legend class="vs-label">Age</legend>
      <div class="vs-seg" role="radiogroup" id="ages">
@@ -95,7 +103,7 @@
       <select id="dialect"></select>
      </div>
     </div>
-    <p class="vs-hint" id="engineHint">Pick an accent that matches your script's language: Telangana for Telugu, Bambaiya for Hindi, Southern US for English. Child, Teen, Young and Senior voices are acted by the AI, so they use the stronger voice engine; they are character voices and never copy a real person, so please do not use them to mislead anyone or to harm a child. Russian, Chinese, Spanish, Arabic, Japanese, Korean and other languages: just paste your text in that language. Accents change how it sounds; “Make it spoken” can also change the words.</p>
+    <p class="vs-hint" id="engineHint">Pick an accent that matches your script's language: Telangana for Telugu, Bambaiya for Hindi, Southern US for English. <b>✨ Auto</b> reads your text and picks the style for you. <b>Acting strength</b> makes the acting styles (Emotional, Horror, Suspense, Comedy…) softer or bolder. Child, Teen, Young and Senior voices are acted by the AI, so they use the stronger voice engine; they are character voices and never copy a real person, so please do not use them to mislead anyone or to harm a child. Russian, Chinese, Spanish, Arabic, Japanese, Korean and other languages: just paste your text in that language. Accents change how it sounds; “Make it spoken” can also change the words.</p>
     <label class="vs-label vs-file" for="fileName">File name</label>
     <input id="fileName" maxlength="60" placeholder="e.g. episode-12" autocomplete="off">
     <p class="vs-hint">Parts download as <b>name-1.wav</b>, <b>name-2.wav</b>…</p>
@@ -148,6 +156,6 @@
 </main>
 
 <script src="site-navigation.js"></script>
-<script src="voice-studio/voice.js?v=2" defer></script>
+<script src="voice-studio/voice.js?v=3" defer></script>
 </body>
 </html>

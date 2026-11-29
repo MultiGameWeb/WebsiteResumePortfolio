@@ -112,3 +112,4 @@ textarea:focus,select:focus,input:focus{outline:2px solid rgba(245,158,11,.7);ou
 @media(max-width:820px){.vs-studio{grid-template-columns:minmax(0,1fr)}textarea{min-height:200px}}
 @media(max-width:560px){.vs-pack-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.vs-row{grid-template-columns:minmax(0,1fr)}.vs-wallet>a{margin-left:0}}
 .vs-age{margin:0 0 14px}.vs-age .vs-seg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}.vs-age .vs-seg label{display:block}.vs-age .vs-seg span{display:block;text-align:center}
+.vs-intensity .vs-seg{grid-template-columns:repeat(3,minmax(0,1fr))}

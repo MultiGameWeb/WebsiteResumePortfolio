@@ -120,8 +120,8 @@ export const STYLES = {
   sarcastic: style("Emotions", "Sarcastic", "Dry & witty", "dry and sarcastic, witty, with playful exaggeration"),
 
   comedy: style("Genres", "Comedy", "Fun & timing", "playful and funny, energetic, with comic timing and expressive reactions"),
-  suspense: style("Genres", "Suspense story", "Gripping & dramatic", "a gripping storyteller building suspense, with dramatic pauses and rising tension"),
-  horror: style("Genres", "Horror", "Spooky & eerie", "spooky and eerie, slow and chilling, like a horror story told at night"),
+  suspense: style("Genres", "Suspense story", "Gripping, natural", "a steady, natural storyteller with controlled tension: a measured pace, a slightly lowered voice and brief pauses before important moments, never theatrical or over-dramatic"),
+  horror: style("Genres", "Horror", "Calm & uneasy", "a calm, low, quietly unsettling narrator telling a scary story at a natural pace, restrained and believable: the tension comes from the words and short pauses, with no exaggerated whispering, gasping, groaning or theatrical effects"),
   documentary: style("Genres", "Documentary", "Deep & measured", "a deep, measured documentary narrator, calm and authoritative"),
   trailer: style("Genres", "Movie trailer", "Epic & bold", "an epic movie trailer voice, deep, bold and dramatic"),
   sports: style("Genres", "Sports commentary", "Fast & thrilling", "a fast, thrilling sports commentator, excited and full of energy"),
@@ -196,6 +196,73 @@ export const DIALECTS = {
   ja_tokyo: accent("Arabic, Japanese, Korean", "Japanese (Tokyo)", "standard Tokyo Japanese"),
   ko_seoul: accent("Arabic, Japanese, Korean", "Korean (Seoul)", "standard Seoul Korean")
 };
+
+// How strongly an acting style is performed. "natural" adds nothing. It only applies to acting styles (the ones that
+// need Gemini anyway), so Normal, Narration and News are not changed by it.
+export const INTENSITIES = {
+  subtle: { label: "Subtle", prompt: "Keep the performance subtle and understated, as natural as everyday speech, with very little exaggeration" },
+  natural: { label: "Natural", prompt: "" },
+  strong: { label: "Strong", prompt: "Make the performance bold, expressive and dramatic" }
+};
+
+// "Auto": the AI reads the text and picks the style (and how strongly to act it). If the AI is not available, a simple
+// word check does it, so Auto always gives something sensible.
+const AUTO_RULES = [
+  ["horror", /\b(ghost|haunt\w*|demon|corpse|graveyard|cemetery|witch|possessed|bhoot|bhut|chudail|paranormal|scream\w*)\b|దెయ్య|భూత|ప్రేత|भूत|चुड़ैल|प्रेत/i],
+  ["suspense", /\b(mystery|murder|detective|clue|suspect|thriller|secret|escape|chase|vanish\w*|investigat\w*)\b|రహస్య|హత్య|रहस्य|हत्या/i],
+  ["devotional", /\b(prayer|devotion\w*|bhajan|temple|lord|goddess|mantra|shloka|amen|allah|jesus)\b|దేవుడు|భక్తి|శ్రీ|స్వామి|ప్రార్థన|भगवान|भक्ति|प्रार्थना/i],
+  ["kids", /\b(once upon a time|little (rabbit|bear|fox|bird|girl|boy)|bedtime|fairy|kingdom|princess|chinnari)\b|అనగనగా|పిల్ల|एक बार की बात|बच्चों/i],
+  ["news", /\b(breaking news|reported|according to|minister|government|police said|election|parliament|officials)\b|ప్రభుత్వం|మంత్రి|సమాచారం|सरकार|मंत्री/i],
+  ["ad", /\b(buy now|offer|discount|sale|limited time|order now|only for|call now|visit us|free delivery)\b|ఆఫర్|డిస్కౌంట్|ऑफर|छूट/i],
+  ["reel_hook", /\b(subscribe|follow me|like and share|comment below|watch till the end|before you scroll|reel)\b/i],
+  ["motivational", /\b(never give up|success|dream big|believe in yourself|hard work|winner|discipline|achieve)\b|విజయం|పట్టుదల|सफलता|मेहनत/i],
+  ["romantic", /\b(i love you|my love|darling|miss you|my heart|forever with you)\b|ప్రేమ|నా హృదయం|प्यार|मोहब्बत/i],
+  ["comedy", /\b(funny|joke|haha|lol|prank|hilarious|comedy)\b|జోక్|కామెడీ|मज़ाक|कॉमेडी/i],
+  ["explainer", /\b(how to|step by step|step one|let me explain|today we will learn|tutorial|tips)\b|నేర్చుకుందాం|ఎలా చేయాలి|कैसे करें|सीखेंगे/i]
+];
+export function guessStyle(text) {
+  const t = String(text || "").slice(0, 3000);
+  const hit = AUTO_RULES.find(([, pattern]) => pattern.test(t));
+  const style = hit ? hit[0] : t.length > 400 ? "narration" : "normal";
+  return { style, intensity: style === "horror" || style === "suspense" ? "subtle" : "natural", reason: hit ? "from the words in the text" : "a plain text", by: "words" };
+}
+
+const AUTO_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    style: { type: "STRING", description: "the id of the best style for this text" },
+    intensity: { type: "STRING", enum: ["subtle", "natural", "strong"] },
+    reason: { type: "STRING", description: "at most 12 words, in English, why" }
+  },
+  required: ["style", "intensity", "reason"]
+};
+
+// Asks the AI which style fits the text. Returns { style, intensity, reason, by } with a style that exists.
+export async function chooseStyle(env, text, call = callGemini) {
+  const list = Object.entries(STYLES).map(([id, st]) => `${id}: ${st.label} (${st.note})`).join("\n");
+  try {
+    const result = await call(env, "VOICE_GEMINI_API_KEY", {
+      model: env?.VOICE_TEXT_MODEL || DEFAULT_MODELS.text,
+      temperature: 0.2,
+      maxAttempts: 2,
+      system: [
+        "You choose the voice-over style for a script. Read the text and pick the ONE style id from the list that a good voice actor would use.",
+        "Judge by what the text is: a story, news, an advert, a prayer, a children's story, a tutorial, a joke, a speech, a horror or suspense story and so on, and by its mood.",
+        "Prefer a plain style (normal, narration, news) when the text is ordinary. Do not pick a dramatic style for ordinary text.",
+        "intensity: subtle for horror, suspense and quiet or serious text; natural for most text; strong only when the text is loud, excited or comic.",
+        "The text can be in any language. Return JSON only.",
+        "Styles:", list
+      ].join("\n"),
+      prompt: String(text).slice(0, 2000),
+      schema: AUTO_SCHEMA
+    });
+    const style = STYLES[result?.style] ? result.style : null;
+    if (!style) throw new Error("no style");
+    return { style, intensity: INTENSITIES[result?.intensity] ? result.intensity : "natural", reason: String(result?.reason || "").slice(0, 120), by: "ai" };
+  } catch {
+    return guessStyle(text);
+  }
+}
 
 // Voice age. Anything but adult needs the acting engine (Gemini), which follows a description of the voice; Sarvam
 // has one adult male and one adult female voice. The base voice is a Gemini voice that sounds closest to the age
@@ -378,12 +445,13 @@ export function chunkText(text, max = CHUNK_CHARS) {
 }
 
 // Which engine, model, voice and style prompt to use.
-export function planVoice({ style, voice, dialect, age, lang, available }) {
+export function planVoice({ style, voice, dialect, age, intensity, lang, available }) {
   const s = STYLES[style] || STYLES.normal;
   const d = DIALECTS[dialect] && dialect !== "none" ? DIALECTS[dialect] : null;
   const gender = voice === "male" ? "male" : "female";
   const ageId = AGES[age] && age !== "adult" ? age : "adult";
-  const prompt = [ageId === "adult" ? "" : agePrompt(ageId, gender), s.prompt, d?.prompt].filter(Boolean).join(". ");
+  const strength = s.engine === "acting" && INTENSITIES[intensity] ? INTENSITIES[intensity].prompt : "";
+  const prompt = [ageId === "adult" ? "" : agePrompt(ageId, gender), s.prompt, strength, d?.prompt].filter(Boolean).join(". ");
   let engine;
   if (ageId !== "adult") {
     // Only Gemini can act an age; without it there is no honest way to make this voice.
@@ -810,7 +878,8 @@ function configReply(env, country) {
     keyId: razorpayReady(env) ? env.RAZORPAY_KEY_ID : "",
     currency,
     packs: Object.entries(PACKS).map(([id, p]) => ({ id, ...p, amount: packPrice(id, currency), currency })),
-    styles: Object.entries(STYLES).map(([id, st]) => ({ id, label: st.label, note: st.note, group: st.group, acting: st.engine === "acting" })),
+    intensities: Object.entries(INTENSITIES).map(([id, i]) => ({ id, label: i.label })),
+    styles: [{ id: "auto", label: "✨ Auto", note: "AI picks the style", group: "Basic", acting: false }, ...Object.entries(STYLES).map(([id, st]) => ({ id, label: st.label, note: st.note, group: st.group, acting: st.engine === "acting" }))],
     dialects: Object.entries(DIALECTS).map(([id, d]) => ({ id, label: d.label, group: d.group })),
     ages: Object.entries(AGES).map(([id, a]) => ({ id, label: a.label, note: a.note })),
     languages: Object.entries(LANGUAGES).map(([id, label]) => ({ id, label }))
@@ -868,9 +937,11 @@ export async function handleVoiceStudioRoute(request, env, url, ctx) {
       if (text.length > MAX_TEXT_CHARS) return reply({ ok: false, error: `Please keep one voice under ${MAX_WORDS_PER_GENERATION} words. Split longer scripts into parts.` }, 413, origin);
       const words = billableWords(text);
       if (words > MAX_WORDS_PER_GENERATION) return reply({ ok: false, error: `Please keep one voice under ${MAX_WORDS_PER_GENERATION} words. Split longer scripts into parts.` }, 413, origin);
-      const style = STYLES[body.style] ? body.style : "normal";
+      // "auto" that reaches the server (the page normally decides it first) is decided by the words.
+      const auto = body.style === "auto" ? guessStyle(text) : null;
+      const style = auto ? auto.style : STYLES[body.style] ? body.style : "normal";
       const lang = detectLanguage(text);
-      const plan = planVoice({ style, voice: body.voice, dialect: body.dialect, age: body.age, lang, available: engines(env) });
+      const plan = planVoice({ style, voice: body.voice, dialect: body.dialect, age: body.age, intensity: auto ? auto.intensity : body.intensity, lang, available: engines(env) });
       if (!plan) return reply({ ok: false, error: AGES[body.age] && body.age !== "adult" ? "Child, teen, young and senior voices need the Gemini voice engine, which is not set up yet. Please try Adult or try again later." : "Voice is not set up yet. Please try again later." }, 503, origin);
 
       if (!(await takeWords(db, token, words))) {
@@ -928,6 +999,16 @@ export async function handleVoiceStudioRoute(request, env, url, ctx) {
       const out = action === "rewrite" ? await rewriteSpoken(env, text, body.dialect) : await translateText(env, text, to);
       if (!out) return reply({ ok: false, error: "Could not do that right now. Please try again." }, 502, origin);
       return reply({ ok: true, text: out.slice(0, MAX_TEXT_CHARS) }, 200, origin);
+    }
+
+    if (action === "auto") {
+      // Free, like the other text tools: the AI reads the text and picks the style. Without the AI, a word check does.
+      if ((await walletWords(db, token)) === null) return reply({ ok: false, error: "Your wallet was not found. Please reload the page." }, 401, origin);
+      const text = cleanText(body.text);
+      if (!text) return reply({ ok: false, error: "Please type or paste some text first." }, 400, origin);
+      if (!engines(env).gemini || !(await reserveTextCall(db, token))) return reply({ ok: true, ...guessStyle(text) }, 200, origin);
+      const chosen = await chooseStyle(env, text);
+      return reply({ ok: true, ...chosen }, 200, origin);
     }
 
     if (action === "report") {
