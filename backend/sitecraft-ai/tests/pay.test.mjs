@@ -16,7 +16,7 @@ function d1() {
   return { prepare: sql => statement(sql), batch: async list => { for (const item of list) await item.run(); return []; }, sqlite };
 }
 const ORIGIN = 'https://site.example';
-const env = { BOTCRAFT_DB: d1(), DB: d1(), BOTCRAFT_ALLOWED_ORIGINS: ORIGIN, RAZORPAY_KEY_ID: 'rzp_test_x', RAZORPAY_KEY_SECRET: 'secret', RAZORPAY_WEBHOOK_SECRET: 'hook', BOTCRAFT_FREE_REPLIES: '20', HOSTING_SOURCE_BASE: 'https://source.example/' };
+const env = { BOTCRAFT_DB: d1(), DB: d1(), BOTCRAFT_ALLOWED_ORIGINS: ORIGIN, RAZORPAY_KEY_ID: 'rzp_test_x', BOTCRAFT_PAYMENTS: 'on', RAZORPAY_KEY_SECRET: 'secret', RAZORPAY_WEBHOOK_SECRET: 'hook', BOTCRAFT_FREE_REPLIES: '20', HOSTING_SOURCE_BASE: 'https://source.example/' };
 
 // ---- stand-in for Razorpay (and for the page source used when publishing) ----
 let orders = 0; const payments = new Map(); const captures = [];
@@ -48,6 +48,8 @@ for (const id of [shopA, shopB]) await saveTurn(env, id, { facts, notes: [], ans
 ok('prices come from the server: plans once, renewal only for a paid shop, packs any time', itemFor('starter', {}).price === 1099 && itemFor('pro', {}).price === 2299 && itemFor('renewal', {}).error && itemFor('renewal', { paid: true }).price === 199 && itemFor('starter', { paid: true }).error && itemFor('replies-5000', { paid: true }).price === 1010 && itemFor('gold', {}).error);
 let r = await call('order', { shopId: shopA, item: 'starter' }, {}, { ...env, RAZORPAY_KEY_SECRET: '' });
 ok('without the keys payment is off', r.status === 503 && r.code === 'PAYMENTS_OFF');
+r = await call('order', { shopId: shopA, item: 'starter' }, {}, { ...env, BOTCRAFT_PAYMENTS: undefined });
+ok('the keys alone do not switch it on: BOTCRAFT_PAYMENTS must be "on"', r.status === 503 && r.code === 'PAYMENTS_OFF');
 r = await call('order', { shopId: shopA, item: 'starter' }, { Origin: 'https://evil.example' });
 ok('another website cannot make orders', r.status === 403);
 r = await call('order', { shopId: 'shop-zzzzzzzzzzzzzzzz', item: 'starter' });

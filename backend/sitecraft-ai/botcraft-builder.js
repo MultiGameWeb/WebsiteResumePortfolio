@@ -634,8 +634,9 @@ export async function markShopPaid(env, request, shopId, planId) {
   return { ok: true, plan: plan.id, replies: plan.replies, years: plan.years, pageSlug: live.pageSlug, published: live.published };
 }
 
-// Online payment is on when the Razorpay keys are set (BOTCRAFT_PAYMENTS="off" switches it off).
-export const paymentsReady = env => String(env?.BOTCRAFT_PAYMENTS || "").toLowerCase() !== "off" && Boolean(env?.RAZORPAY_KEY_ID && env?.RAZORPAY_KEY_SECRET);
+// Online payment is on only when BOTCRAFT_PAYMENTS="on" AND the Razorpay keys are set. The keys are shared with Text to
+// Voice and AI video, so having them must not switch BotCraft payments on by itself.
+export const paymentsReady = env => String(env?.BOTCRAFT_PAYMENTS || "").toLowerCase() === "on" && Boolean(env?.RAZORPAY_KEY_ID && env?.RAZORPAY_KEY_SECRET);
 const paymentsInfo = env => ({ enabled: paymentsReady(env), test: /^rzp_test_/.test(String(env?.RAZORPAY_KEY_ID || "")) });
 
 // Launch mode (BOTCRAFT_REQUIRE_PAID="true"): a page goes live only for a shop whose payment the admin has marked.

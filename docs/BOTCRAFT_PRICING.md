@@ -123,7 +123,7 @@ To switch it on (Razorpay account with KYC done):
 1. `cd backend/sitecraft-ai`
 2. `wrangler secret put RAZORPAY_KEY_ID` and `wrangler secret put RAZORPAY_KEY_SECRET` (start with the test keys, `rzp_test_...`; the page then says TEST MODE).
 3. In the Razorpay dashboard, Webhooks: URL `https://<worker address>/api/botcraft/pay/webhook`, events `payment.captured` and `order.paid`, choose a secret, then `wrangler secret put RAZORPAY_WEBHOOK_SECRET` with the same secret.
-4. `wrangler deploy`, pay once with a test card or test UPI, check the replies and the page. Then put the live keys.
+4. Set `BOTCRAFT_PAYMENTS="on"` (`wrangler secret put BOTCRAFT_PAYMENTS`, value `on`), pay once with a test card or test UPI, check the replies and the page. Then put the live keys.
 5. Set `BOTCRAFT_REQUIRE_PAID="true"` so unpaid shops cannot publish.
-`BOTCRAFT_PAYMENTS="off"` hides the Pay buttons (the WhatsApp Recharge buttons come back). Note: the same RAZORPAY keys also switch on Text to Voice and AI video payments.
+Without `BOTCRAFT_PAYMENTS="on"` there are no Pay buttons (the WhatsApp Recharge buttons stay). Note: the same RAZORPAY keys also switch on Text to Voice and AI video payments.
 Not built: refunds (our policy is no refunds), GST invoices, a payments list in the admin panel (use the Razorpay dashboard).
