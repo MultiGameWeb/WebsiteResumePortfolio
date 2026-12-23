@@ -1,6 +1,7 @@
 import { handleAiBuilderRoute } from "./ai-builder.js";
 import { handleWebsiteChatbotRoute } from "./website-chatbot.js";
 import { handleBotcraftRoute } from "./botcraft-builder.js";
+import { handleBotcraftPayRoute } from "./botcraft-pay.js";
 import { handleAdminRoute } from "./sitecraft-admin.js";
 import { handleAiVideoRoute } from "./ai-video.js";
 import { handleAiVideoPayRoute } from "./ai-video-pay.js";
@@ -135,6 +136,9 @@ export default {
     const callbackResponse = await handleCallbackRoute(request, env, url);
     if (callbackResponse) return callbackResponse;
 
+    // BotCraft payments (and the Razorpay webhook, which has no origin).
+    const botcraftPayResponse = await handleBotcraftPayRoute(request, env, url);
+    if (botcraftPayResponse) return botcraftPayResponse;
     // BotCraft checks the origin itself, including on preflight.
     const botcraftResponse = await handleBotcraftRoute(request, env, url, ctx);
     if (botcraftResponse) return botcraftResponse;

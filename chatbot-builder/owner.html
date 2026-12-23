@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Telugu:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;500;600&display=swap" rel="stylesheet">
   <!-- Bump ?v= on every change to these files, so browsers never mix cached old and new files. -->
-  <link rel="stylesheet" href="./owner.css?v=10">
+  <link rel="stylesheet" href="./owner.css?v=11">
 </head>
 <body>
   <script src="./demo-api.js"></script>
@@ -121,6 +121,15 @@
         <h3 class="pack-title">Recharge packs</h3>
         <ul class="pack-list" id="packList"></ul>
         <p class="muted" id="repliesNote"></p>
+      </section>
+
+      <section class="card" id="planCard" hidden>
+        <h2 id="planTitle">Your plan</h2>
+        <p class="muted" id="planInfo"></p>
+        <ul class="pack-list" id="planList"></ul>
+        <p class="status-line" id="payStatus" role="status"></p>
+        <button class="btn btn-light" type="button" id="payRecover" hidden>I already paid</button>
+        <p class="muted">Payment is handled by Razorpay (UPI, debit card, netbanking). <a href="../terms.html" target="_blank" rel="noopener">Terms</a> · <a href="../refund-policy.html" target="_blank" rel="noopener">Refund policy</a></p>
       </section>
 
       <section class="card" id="pageCard">
@@ -279,6 +288,6 @@
       </section>
     </main>
   </div>
-  <script type="module" src="./owner.js?v=28"></script>
+  <script type="module" src="./owner.js?v=29"></script>
 </body>
 </html>
