@@ -1,5 +1,5 @@
 // Text to Voice: voice ages, world languages and how their words are counted.
-import { AGES, DIALECTS, INTENSITIES, STYLES, billableWords, chooseStyle, detectLanguage, guessStyle, planVoice, synthesize } from '../voice-studio.js';
+import { AGES, DIALECTS, INTENSITIES, STYLES, billableWords, chargedWords, chooseStyle, wordMultipliers, detectLanguage, guessStyle, planVoice, synthesize } from '../voice-studio.js';
 let pass = 0, fail = 0;
 const ok = (name, cond, extra = '') => { cond ? pass++ : fail++; console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${cond ? '' : '  -> ' + extra}`); };
 const both = { sarvam: true, gemini: true };
@@ -50,6 +50,16 @@ ok('Auto with the AI: its style, strength and reason are used', viaAi.style === 
 ok('Auto with the AI: a style that does not exist falls back to the word check', (await chooseStyle({}, 'The ghost walked in the graveyard.', async () => ({ style: 'made_up', intensity: 'strong', reason: 'x' }))).by === 'words');
 ok('Auto with the AI: an AI failure falls back to the word check', (await chooseStyle({}, 'Order now, big sale!', async () => { throw new Error('busy'); })).style === 'ad');
 ok('Auto with the AI: an unknown strength becomes natural', (await chooseStyle({}, 'text', async () => ({ style: 'news', intensity: 'loudest', reason: '' }))).intensity === 'natural');
+
+// ---- words charged: the stronger engine uses more words, so no voice is sold below its cost ----
+const m26 = wordMultipliers({}, Date.parse('2026-12-31T00:00:00Z')), m27 = wordMultipliers({}, Date.parse('2027-01-01T00:00:00Z'));
+ok('2026: Flash voices count 1.5 words a word, Flash-Lite and Sarvam 1', m26.flash === 1.5 && m26.lite === 1 && m26.sarvam === 1, JSON.stringify(m26));
+ok('from 1 January 2027 (Google doubles its voice prices): Flash 2, Flash-Lite 1.25, Sarvam 1', m27.flash === 2 && m27.lite === 1.25 && m27.sarvam === 1, JSON.stringify(m27));
+ok('the settings can be overridden, and a bad value is ignored', wordMultipliers({ VOICE_MULT_FLASH: '3', VOICE_MULT_LITE: '1.1' }, Date.parse('2027-06-01T00:00:00Z')).flash === 3 && wordMultipliers({ VOICE_MULT_FLASH: '9' }, 0).flash === 1.5 && wordMultipliers({ VOICE_RATE_RISE_DATE: '2026-06-01' }, Date.parse('2026-07-01T00:00:00Z')).flash === 2);
+const t = Date.parse('2026-11-30T00:00:00Z');
+ok('1,000 words: Sarvam 1,000; Flash-Lite 1,000; Flash (acting, ages, accents) 1,500', chargedWords(1000, plan({}), {}, t) === 1000 && chargedWords(1000, plan({ lang: '' }), {}, t) === 1000 && chargedWords(1000, plan({ style: 'horror', lang: '' }), {}, t) === 1500 && chargedWords(1000, plan({ age: 'senior' }), {}, t) === 1500 && chargedWords(1000, plan({ dialect: 'telangana' }), {}, t) === 1500);
+ok('a part is never charged less than 1 word, and fractions round up', chargedWords(1, plan({ age: 'child' }), {}, t) === 2 && chargedWords(3, plan({ age: 'child' }), {}, t) === 5 && chargedWords(0, plan({}), {}, t) === 1);
+ok('after the rise, the worst case (25K pack, Telugu, Flash) still earns: 2 words a word', chargedWords(1000, plan({ age: 'senior' }), {}, Date.parse('2027-02-01T00:00:00Z')) === 2000);
 
 // A made-up WAV (one second of silence) to stand in for Google's answer
 const wav = (() => { const data = new Uint8Array(48000), b = new Uint8Array(44 + data.length), v = new DataView(b.buffer); const w = (at, t) => { for (let i = 0; i < 4; i++) b[at + i] = t.charCodeAt(i); }; w(0, 'RIFF'); v.setUint32(4, 36 + data.length, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 24000, true); v.setUint32(28, 48000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, data.length, true); b.set(data, 44); return Buffer.from(b).toString('base64'); })();

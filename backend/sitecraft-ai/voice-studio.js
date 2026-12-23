@@ -205,6 +205,22 @@ export const INTENSITIES = {
   strong: { label: "Strong", prompt: "Make the performance bold, expressive and dramatic" }
 };
 
+// Words charged for one voice. The stronger Gemini Flash voice engine (acting styles, accents and ages) costs us more
+// than Gemini Flash-Lite or Sarvam, and Google doubles its text-to-speech prices on 1 January 2027, so those voices
+// use more words. Rates: Sarvam always 1; Flash-Lite 1 (1.25 from the rise date); Flash 1.5 (2 from the rise date).
+// Override with VOICE_MULT_FLASH / VOICE_MULT_LITE (a number from 1 to 4) and VOICE_RATE_RISE_DATE (YYYY-MM-DD).
+export function wordMultipliers(env, now = Date.now()) {
+  const rise = Date.parse(env?.VOICE_RATE_RISE_DATE || "2027-01-01");
+  const after = Number.isFinite(rise) && now >= rise;
+  const pick = (name, before, later) => { const v = Number(env?.[name]); return Number.isFinite(v) && v >= 1 && v <= 4 ? v : after ? later : before; };
+  return { flash: pick("VOICE_MULT_FLASH", 1.5, 2), lite: pick("VOICE_MULT_LITE", 1, 1.25), sarvam: 1 };
+}
+export function chargedWords(words, plan, env, now = Date.now()) {
+  const m = wordMultipliers(env, now);
+  const rate = plan?.engine === "gemini-flash" ? m.flash : plan?.engine === "gemini-lite" ? m.lite : m.sarvam;
+  return Math.max(1, Math.ceil(words * rate));
+}
+
 // "Auto": the AI reads the text and picks the style (and how strongly to act it). If the AI is not available, a simple
 // word check does it, so Auto always gives something sensible.
 const AUTO_RULES = [
@@ -878,6 +894,7 @@ function configReply(env, country) {
     keyId: razorpayReady(env) ? env.RAZORPAY_KEY_ID : "",
     currency,
     packs: Object.entries(PACKS).map(([id, p]) => ({ id, ...p, amount: packPrice(id, currency), currency })),
+    multipliers: wordMultipliers(env),
     intensities: Object.entries(INTENSITIES).map(([id, i]) => ({ id, label: i.label })),
     styles: [{ id: "auto", label: "✨ Auto", note: "AI picks the style", group: "Basic", acting: false }, ...Object.entries(STYLES).map(([id, st]) => ({ id, label: st.label, note: st.note, group: st.group, acting: st.engine === "acting" }))],
     dialects: Object.entries(DIALECTS).map(([id, d]) => ({ id, label: d.label, group: d.group })),
@@ -944,11 +961,13 @@ export async function handleVoiceStudioRoute(request, env, url, ctx) {
       const plan = planVoice({ style, voice: body.voice, dialect: body.dialect, age: body.age, intensity: auto ? auto.intensity : body.intensity, lang, available: engines(env) });
       if (!plan) return reply({ ok: false, error: AGES[body.age] && body.age !== "adult" ? "Child, teen, young and senior voices need the Gemini voice engine, which is not set up yet. Please try Adult or try again later." : "Voice is not set up yet. Please try again later." }, 503, origin);
 
-      if (!(await takeWords(db, token, words))) {
-        return reply({ ok: false, error: `This needs ${words} words but you have ${balance} left. Buy a pack to continue.`, code: "NO_WORDS", needed: words, words: balance }, 402, origin);
+      // The words charged depend on the engine this voice needs (see wordMultipliers).
+      const charged = chargedWords(words, plan, env);
+      if (!(await takeWords(db, token, charged))) {
+        return reply({ ok: false, error: `This needs ${charged} words but you have ${balance} left. Buy a pack to continue.`, code: "NO_WORDS", needed: charged, words: balance }, 402, origin);
       }
-      if (!(await reserveDaily(db, env, words))) {
-        await giveWords(db, token, words);
+      if (!(await reserveDaily(db, env, charged))) {
+        await giveWords(db, token, charged);
         return reply({ ok: false, error: "Text to Voice is very busy today. Please try again tomorrow." }, 429, origin);
       }
 
@@ -957,7 +976,7 @@ export async function handleVoiceStudioRoute(request, env, url, ctx) {
         wav = await synthesize(env, plan, text);
       } catch (error) {
         console.error("Voice generate failed", plan.engine, error);
-        await Promise.all([giveWords(db, token, words), releaseDaily(db, words)]);
+        await Promise.all([giveWords(db, token, charged), releaseDaily(db, charged)]);
         const kind = classifyFailure(error);
         const note = recordFailure(db, env, kind, error?.message).catch(() => {});
         if (ctx?.waitUntil) ctx.waitUntil(note); else await note;
@@ -972,7 +991,7 @@ export async function handleVoiceStudioRoute(request, env, url, ctx) {
       }
 
       const log = db.prepare("INSERT INTO voice_generations (token, words, chars, engine, style, lang, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
-        .bind(token, words, text.length, plan.engine, style, plan.lang || "auto", new Date().toISOString()).run().catch(() => {});
+        .bind(token, charged, text.length, plan.engine, style, plan.lang || "auto", new Date().toISOString()).run().catch(() => {});
       if (ctx?.waitUntil) ctx.waitUntil(log); else await log;
       const left = await walletWords(db, token);
       return new Response(wav, {
@@ -980,7 +999,7 @@ export async function handleVoiceStudioRoute(request, env, url, ctx) {
         headers: headers(origin, {
           "Content-Type": "audio/wav",
           "Content-Disposition": "attachment; filename=\"voice.wav\"",
-          "X-Words-Used": String(words),
+          "X-Words-Used": String(charged),
           "X-Words-Left": String(left ?? 0),
           "X-Voice-Engine": plan.fallback || plan.usedBackup ? `${plan.engine} (backup model)` : plan.engine
         })
