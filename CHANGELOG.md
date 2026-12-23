@@ -292,3 +292,10 @@ The old "Rs 1,999, 10,000 replies included" and "Rs 599 per 10,000 replies" are 
 - The page shows the exact number of words on the Make voice button before it starts, explains the rule in a hint, and the words used per part come from the server. The daily spending cap counts the words charged.
 - Worked out in `docs/BOTCRAFT_PRICING.md` (Text to Voice section): worst case after the rise still earns about 58%.
 - Checked: 51 voice checks (multipliers before and after the rise, overrides, rounding, which voices need which engine) and a browser run (100 English words: Normal 100, Emotional 150, Senior 150; Telugu Normal 100, with Telangana accent 150).
+
+## BotCraft online payment (Razorpay)
+- The owner page has a plan card: pay for the 1, 2 or 3 year plan, later renew hosting (Rs 199 a year); the recharge packs have Pay buttons. It shows only when the Razorpay keys are set; without them nothing changes.
+- A paid plan adds its replies, marks the shop paid, publishes the page and sets the hosting term. A payment is applied once, even if it is confirmed by the page, the recovery and the webhook together. Money that is only authorised is captured before anything is given; a payment whose window was closed is found again ("I already paid", and automatically on the next visit).
+- A page published after the payment (when the setup is finished later) now gets the paid term, not the default year. Admin "Mark as paid" uses the same rules, and a renewal adds to the time already paid.
+- New: `botcraft-pay.js`, table `botcraft_payments`, `RAZORPAY_WEBHOOK_SECRET`. Setup steps in `docs/BOTCRAFT_PRICING.md`.
+- Checked: 18 payment checks with Razorpay stubbed, the full suite, and a browser run of the owner page with a stubbed payment window. Not tried against real Razorpay.

@@ -9,12 +9,12 @@ import {
   deleteAnswerRow, deleteShop, freeRepliesFor, shopDailyLimit, takeDailyAsk, visitorDailyLimit, recordUsage, releaseReply, replyStatus, reserveReply, replacePhoto, deletePushSubscription, savePushSubscription, setAnswerValue, setNotes, saveSettings, saveStoredBank, saveTurn, shopExists, storeAvailable, updateFacts, updateRequest
 } from "./botcraft-store.js";
 import { deleteShopPage, publishShopPage, shopPageInfo } from "./botcraft-hosting.js";
-import { setHostingYears } from "./hosting.js";
+import { HOSTING_DAYS, DAY_MS, setHostingUntil } from "./hosting.js";
 import { AUDIO_RULE, VOICE_SCHEMA, customerAudio, speakReply, withCustomerAudio } from "./botcraft-speech.js";
 import { photoStudioAvailable, studioLeftToday, studioPhoto } from "./botcraft-photo-studio.js";
 import { premiumVoiceAvailable, transcribeOwnerVoice } from "./botcraft-voice.js";
 import { ANSWER_ID, answerList, nextHidden } from "./botcraft-answers.js";
-import { PACKS, PLANS } from "./botcraft-packs.js";
+import { PACKS, PLANS, RENEWAL } from "./botcraft-packs.js";
 import { callGroq, groqEligible } from "./botcraft-groq.js";
 import { notifyCustomer, notifyOwner, vapidPublicKey } from "./botcraft-push.js";
 import { EXTRA_ID, SALESBOT_SCHEMA, botName, extraQuestions, offlineData, publicProfile, salesbotPrompt, shopKnowledge } from "./botcraft-salesbot.js";
@@ -594,30 +594,49 @@ const OWNER_AI_LIMIT_MESSAGE = {
 // straight away. Switch off with BOTCRAFT_AUTO_PUBLISH="false". When payment is required for publishing
 // (HOSTING_REQUIRE_PAYMENT="true") nothing is published here: the payment step does it. One try per shop;
 // the owner can still publish or update from "Manage my bot".
-// The admin marks a shop as paid (until online payment exists): the plan's included replies are added, the web page
-// goes live if the setup is complete, and hosting lasts the plan's years. Calling it again for a renewal adds the
-// replies again and extends the hosting.
-export async function markShopPaid(env, request, shopId, planId) {
-  const plan = PLANS.find(item => item.id === planId);
-  if (!plan) return { ok: false, status: 400, error: "Choose a plan: starter, growth or pro." };
-  if (!(await shopExists(env, shopId))) return { ok: false, status: 404, error: "Bot not found." };
+// The end of a paid term bought now. A renewal adds its years after the time already paid for.
+export function paidUntil(settings, years, now = Date.now()) {
+  const from = Math.max(now, settings?.paid ? Date.parse(settings.hostingUntil || "") || 0 : 0);
+  return new Date(from + years * HOSTING_DAYS * DAY_MS).toISOString();
+}
+
+// What a payment switches on, besides the replies: the shop is marked paid, its web page goes live if the setup is
+// complete, and hosting lasts until `until`. Safe to run again for the same payment.
+export async function activatePaidShop(env, request, shopId, { planId, until }) {
   const settings = await loadSettings(env, shopId);
-  await addReplies(env, shopId, plan.replies, freeRepliesFor(env));
-  await saveSettings(env, shopId, { paid: true, plan: plan.id, paidAt: new Date().toISOString(), paidCount: (Number(settings.paidCount) || 0) + 1 });
+  const plan = planId === RENEWAL.id ? settings.plan || null : planId;
+  await saveSettings(env, shopId, { paid: true, plan, paidAt: new Date().toISOString(), hostingUntil: until });
   const saved = await loadShop(env, shopId, 0);
   const facts = cleanFacts(saved?.facts);
   let slug = settings.pageSlug || "";
   let published = false;
+  let publishFailed = false;
   if (coreComplete(facts) && env.DB) {
     if (!slug) {
-      const result = await publishShopPage(env, request, new URL(request.url), { publicId: await ensurePublicId(env, shopId), shopName: facts.shop_name || "", description: facts.about || "", existingSlug: "", requestedSlug: "" }).catch(error => ({ ok: false, error: String(error?.message || error) }));
+      const result = await publishShopPage(env, request, new URL(request.url), { publicId: await ensurePublicId(env, shopId), shopName: facts.shop_name || "", description: facts.about || "", existingSlug: "", requestedSlug: "", paid: true }).catch(error => ({ ok: false, error: String(error?.message || error) }));
       if (result.ok) { slug = result.slug; published = true; await saveSettings(env, shopId, { pageSlug: slug, pageAutoTried: true }); }
-      else console.error("BotCraft publish after payment failed", result.error);
+      else { publishFailed = true; console.error("BotCraft publish after payment failed", result.error); }
     }
-    if (slug) await setHostingYears(env, slug, plan.years).catch(error => console.error("BotCraft hosting years failed", error));
+    if (slug) await setHostingUntil(env, slug, until);
   }
-  return { ok: true, plan: plan.id, replies: plan.replies, years: plan.years, pageSlug: slug || null, published };
+  return { pageSlug: slug || null, published, publishFailed };
 }
+
+// The admin marks a shop as paid (cash or bank transfer): the same result as an online payment. Calling it again for
+// a renewal adds the replies again and extends the hosting.
+export async function markShopPaid(env, request, shopId, planId) {
+  const plan = PLANS.find(item => item.id === planId);
+  if (!plan) return { ok: false, status: 400, error: "Choose a plan: starter, growth or pro." };
+  if (!(await shopExists(env, shopId))) return { ok: false, status: 404, error: "Bot not found." };
+  const until = paidUntil(await loadSettings(env, shopId), plan.years);
+  await addReplies(env, shopId, plan.replies, freeRepliesFor(env));
+  const live = await activatePaidShop(env, request, shopId, { planId: plan.id, until });
+  return { ok: true, plan: plan.id, replies: plan.replies, years: plan.years, pageSlug: live.pageSlug, published: live.published };
+}
+
+// Online payment is on when the Razorpay keys are set (BOTCRAFT_PAYMENTS="off" switches it off).
+export const paymentsReady = env => String(env?.BOTCRAFT_PAYMENTS || "").toLowerCase() !== "off" && Boolean(env?.RAZORPAY_KEY_ID && env?.RAZORPAY_KEY_SECRET);
+const paymentsInfo = env => ({ enabled: paymentsReady(env), test: /^rzp_test_/.test(String(env?.RAZORPAY_KEY_ID || "")) });
 
 // Launch mode (BOTCRAFT_REQUIRE_PAID="true"): a page goes live only for a shop whose payment the admin has marked.
 export const publishNeedsPayment = (env, settings) => String(env?.BOTCRAFT_REQUIRE_PAID || "").toLowerCase() === "true" && !settings?.paid;
@@ -642,6 +661,7 @@ export async function autoPublishPage(env, request, shopId, facts, deps = {}) {
   });
   if (!published.ok) { console.error("BotCraft auto publish failed", published.error); return null; }
   await save(env, shopId, { pageSlug: published.slug });
+  if (settings.paid && settings.hostingUntil) await (deps.setHostingUntil || setHostingUntil)(env, published.slug, settings.hostingUntil);
   return published;
 }
 
@@ -1380,6 +1400,10 @@ async function ownerView(env, shopId, url) {
     page,
     replies,
     packs: PACKS,
+    plans: PLANS,
+    renewal: RENEWAL,
+    paidUntil: settings.hostingUntil || null,
+    payments: paymentsInfo(env),
     ownerCosts: { update: ownerCreditCost(env, "update"), about: ownerCreditCost(env, "about"), studio: ownerCreditCost(env, "studio") },
     savedAnswers,
     premiumVoice: premiumVoiceAvailable(env),
@@ -1717,6 +1741,7 @@ async function handleOwner(request, env, origin, ctx) {
     });
     if (!published.ok) return reply({ ok: false, error: published.error }, published.status || 500, origin);
     if (published.slug !== settings.pageSlug) await saveSettings(env, shopId, { pageSlug: published.slug });
+    if (settings.paid && settings.hostingUntil) await setHostingUntil(env, published.slug, settings.hostingUntil);
   } else if (action === "set_section") {
     const section = String(body?.section || "");
     if (!SECTIONS.includes(section)) return reply({ ok: false, error: "Unknown section." }, 400, origin);

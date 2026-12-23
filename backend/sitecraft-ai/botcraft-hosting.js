@@ -30,7 +30,7 @@ export function buildBotPageHtml(sourceHtml, { publicId, apiBase, shopName, desc
 
 // Creates or refreshes the shop's page. `existingSlug` is the address saved for this shop, if any.
 // Returns { ok, slug, url, pathUrl, hosting, created } or { ok: false, status, error }.
-export async function publishShopPage(env, request, url, { publicId, shopName, description, existingSlug, requestedSlug }) {
+export async function publishShopPage(env, request, url, { publicId, shopName, description, existingSlug, requestedSlug, paid = false }) {
   if (String(env.HOSTING_DISABLED || "") === "true") return { ok: false, status: 503, error: "Publishing is switched off right now. Please try again later." };
   if (String(env.HOSTING_REQUIRE_PAYMENT || "") === "true") return { ok: false, status: 402, error: "Please complete payment before publishing." };
   const db = env.DB;
@@ -52,7 +52,8 @@ export async function publishShopPage(env, request, url, { publicId, shopName, d
   }
   if (!slug) {
     const limit = Number(env.HOSTING_DAILY_LIMIT || 10) || 10;
-    if (!(await bumpCounter(db, clientIp(request), "create", limit))) return { ok: false, status: 429, error: "Too many new pages from this connection today. Please try again tomorrow." };
+    // A paid shop is never held back by the new-pages limit (payment notices all come from a few addresses).
+    if (!paid && !(await bumpCounter(db, clientIp(request), "create", limit))) return { ok: false, status: 429, error: "Too many new pages from this connection today. Please try again tomorrow." };
     slug = await pickFreeSlug(db, slugify(requestedSlug || shopName || "my-shop"));
     created = true;
   }

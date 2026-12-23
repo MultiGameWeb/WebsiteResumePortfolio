@@ -115,3 +115,15 @@ To keep a margin, words are charged by the engine a voice needs:
 The page shows the exact number of words before Make voice, and the rule in a hint. The rise date and the rates can be changed with VOICE_RATE_RISE_DATE, VOICE_MULT_FLASH and VOICE_MULT_LITE (the server tells the page which rates apply).
 Worst case after the rise (25K pack, Telugu, Flash): Rs 34 x 2 = Rs 68 income per 1,000 spoken words against Rs 28.3 cost (about 58% margin before the payment fee). In 2026 the same case earns about 72%.
 The auto style, rewrite and translate tools are text calls of a few paise each and stay free (a daily limit per wallet applies).
+
+## Online payment (Razorpay), built December 2026
+The owner pays on the owner page ("Manage my bot"): a build plan (once), then the yearly renewal (Rs 199) and reply recharge packs. Prices always come from `botcraft-packs.js`. A payment adds its replies exactly once; a plan also marks the shop paid, puts its page live (when the setup is complete) and hosts it for the plan's years; a renewal adds a year after the time already paid for.
+
+To switch it on (Razorpay account with KYC done):
+1. `cd backend/sitecraft-ai`
+2. `wrangler secret put RAZORPAY_KEY_ID` and `wrangler secret put RAZORPAY_KEY_SECRET` (start with the test keys, `rzp_test_...`; the page then says TEST MODE).
+3. In the Razorpay dashboard, Webhooks: URL `https://<worker address>/api/botcraft/pay/webhook`, events `payment.captured` and `order.paid`, choose a secret, then `wrangler secret put RAZORPAY_WEBHOOK_SECRET` with the same secret.
+4. `wrangler deploy`, pay once with a test card or test UPI, check the replies and the page. Then put the live keys.
+5. Set `BOTCRAFT_REQUIRE_PAID="true"` so unpaid shops cannot publish.
+`BOTCRAFT_PAYMENTS="off"` hides the Pay buttons (the WhatsApp Recharge buttons come back). Note: the same RAZORPAY keys also switch on Text to Voice and AI video payments.
+Not built: refunds (our policy is no refunds), GST invoices, a payments list in the admin panel (use the Razorpay dashboard).

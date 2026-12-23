@@ -16,3 +16,6 @@ export const PLANS = [
   { id: "growth", years: 2, basePrice: 1499, replies: 1000, price: 1699 },
   { id: "pro", years: 3, basePrice: 1999, replies: 1500, price: 2299 }
 ];
+
+// Yearly renewal of a paid shop's hosting and storage. No replies are included.
+export const RENEWAL = { id: "renewal", years: 1, replies: 0, price: 199 };

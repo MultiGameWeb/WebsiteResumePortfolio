@@ -364,6 +364,104 @@ $('#deleteBot').addEventListener('click', async () => {
   }
 });
 
+// ---- Online payment (Razorpay) ----
+const PENDING_KEY = `botcraft:pay:${shopId}`;
+let checkoutScript = null;
+const readPending = () => { try { return localStorage.getItem(PENDING_KEY) || ''; } catch { return ''; } };
+const writePending = (orderId) => { try { if (orderId) localStorage.setItem(PENDING_KEY, orderId); else localStorage.removeItem(PENDING_KEY); } catch { /* private mode */ } };
+
+function payMessage(text, isError = false) {
+  const line = $('#payStatus');
+  line.textContent = text || '';
+  line.classList.toggle('error', isError);
+  $('#payRecover').hidden = !readPending();
+}
+
+async function payCall(action, body) {
+  const response = await fetch(`${API_BASE}/api/botcraft/pay/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ shopId, ...body }) });
+  const data = await response.json().catch(() => ({ ok: false }));
+  if (!response.ok || !data.ok) throw Object.assign(new Error(data.error || 'The payment could not be completed.'), { code: data.code });
+  return data;
+}
+
+function loadCheckout() {
+  if (window.Razorpay) return Promise.resolve();
+  checkoutScript ||= new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.onload = resolve;
+    script.onerror = () => { checkoutScript = null; script.remove(); reject(new Error('Could not open the payment window. Please check your internet connection.')); };
+    document.head.append(script);
+  });
+  return checkoutScript;
+}
+
+async function paid(result) {
+  writePending('');
+  payMessage(result.botDeleted ? 'This bot was deleted. Please contact SiteCraft for a refund.' : `Payment received ✓${result.replies ? ` ${result.replies.toLocaleString('en-IN')} AI replies added.` : ''}${result.pageLive ? ' Your web page is live.' : ''}`);
+  await call('load');
+}
+
+async function buy(itemId) {
+  payMessage('Opening the payment window…');
+  try {
+    await loadCheckout();
+    const order = await payCall('order', { item: itemId });
+    writePending(order.orderId);
+    payMessage('');
+    const checkout = new window.Razorpay({
+      key: order.keyId, order_id: order.orderId, amount: order.amount, currency: order.currency,
+      name: 'SiteCraft', description: `BotCraft · ${order.label}`,
+      prefill: { contact: view.info?.call_number || '' },
+      handler: async (response) => {
+        payMessage('Confirming your payment…');
+        try { await paid(await payCall('verify', { orderId: response.razorpay_order_id, paymentId: response.razorpay_payment_id, signature: response.razorpay_signature })); }
+        catch (error) { payMessage(error.message, true); }
+      },
+    });
+    checkout.on('payment.failed', (response) => payMessage(response.error?.description || 'The payment did not go through. No money is taken for a failed payment.', true));
+    checkout.open();
+  } catch (error) {
+    payMessage(error.message, true);
+  }
+}
+
+// A payment whose window was closed before it was confirmed (common with UPI apps).
+async function recoverPayment(quiet = false) {
+  const orderId = readPending();
+  if (!orderId) return;
+  if (!quiet) payMessage('Checking your payment…');
+  try { await paid(await payCall('recover', { orderId })); }
+  catch (error) { payMessage(quiet ? '' : error.message, !quiet); }
+}
+
+function payButton(price, itemId, word = 'Pay') {
+  const button = element('button', 'btn btn-small', `₹${price.toLocaleString('en-IN')} · ${word}`);
+  button.type = 'button';
+  button.addEventListener('click', () => buy(itemId));
+  return button;
+}
+
+function renderPlan() {
+  const card = $('#planCard');
+  const on = Boolean(view.payments?.enabled);
+  card.hidden = !on;
+  if (!on) return;
+  $('#planTitle').textContent = view.paid ? 'Your plan' : 'Choose your plan';
+  const until = view.paidUntil ? ` Hosting is paid until ${new Date(view.paidUntil).toLocaleDateString('en-IN')}.` : '';
+  $('#planInfo').textContent = (view.paid ? `${view.plan ? `${view.plan[0].toUpperCase()}${view.plan.slice(1)} plan.` : 'Paid.'}${until}` : 'One payment: your web page goes live, with AI replies included.') + (view.payments.test ? ' (TEST MODE: no real money)' : '');
+  const rows = view.paid
+    ? [{ label: 'Renew hosting for 1 year', item: view.renewal, word: 'Renew' }]
+    : (view.plans || []).map((plan) => ({ label: `${plan.years} year${plan.years > 1 ? 's' : ''} · ${plan.replies.toLocaleString('en-IN')} AI replies included`, item: plan, word: 'Pay' }));
+  $('#planList').replaceChildren(...rows.filter((row) => row.item).map((row) => {
+    const li = element('li');
+    li.append(element('strong', '', row.label), payButton(row.item.price, row.item.id, row.word));
+    return li;
+  }));
+  $('#payRecover').hidden = !readPending();
+}
+$('#payRecover').addEventListener('click', () => recoverPayment());
+
 function renderReplies() {
   const replies = view.replies;
   $('#replies').hidden = !replies;
@@ -382,6 +480,7 @@ function renderReplies() {
     const li = element('li');
     const label = element('span');
     label.append(element('strong', '', `${pack.replies.toLocaleString('en-IN')} replies`), element('span', 'pack-each', `  ₹${(pack.price / pack.replies).toFixed(2)} each`));
+    if (view.payments?.enabled) { li.append(label, payButton(pack.price, pack.id)); return li; }
     const ask = element('a', 'btn btn-light btn-small', `₹${pack.price.toLocaleString('en-IN')} · Recharge`);
     const text = `Hello SiteCraft, I want to recharge ${pack.replies.toLocaleString('en-IN')} AI replies for my assistant "${view.shopName || ''}".`;
     ask.href = `https://wa.me/917981587505?text=${encodeURIComponent(text)}`;
@@ -393,7 +492,7 @@ function renderReplies() {
   $('#packList').hidden = !packs.length;
   document.querySelector('.pack-title').hidden = !packs.length;
   const costs = view.ownerCosts || {};
-  $('#repliesNote').textContent = (replies.low ? 'Your credits are running low. ' : '') + 'Online payment is coming soon: tap Recharge to message SiteCraft and we add the credits for you.';
+  $('#repliesNote').textContent = (replies.low ? 'Your credits are running low. ' : '') + (view.payments?.enabled ? 'Tap Pay to recharge: the credits are added as soon as the payment is confirmed.' : 'Online payment is coming soon: tap Recharge to message SiteCraft and we add the credits for you.');
   const uses = $('#creditUses');
   if (uses) uses.replaceChildren(...[
     ['Customer answer', 'text 1 credit · photo or file 2 · voice 3 (plain timings, address, phone questions and greetings are free)'],
@@ -416,7 +515,7 @@ function renderPage() {
     link.rel = 'noopener';
     const until = page.hosting?.expiresAt ? ` · hosted until ${new Date(page.hosting.expiresAt).toLocaleDateString()}` : '';
     info.replaceChildren(element('strong', '', 'Live: '), link, element('span', '', until));
-  } else info.textContent = view.publishNeedsPayment ? 'Not published yet. Your web page goes live after payment: call or WhatsApp SiteCraft to complete it.' : 'Not published yet.';
+  } else info.textContent = view.publishNeedsPayment ? (view.payments?.enabled ? 'Not published yet. Your web page goes live after payment: choose your plan above.' : 'Not published yet. Your web page goes live after payment: call or WhatsApp SiteCraft to complete it.') : 'Not published yet.';
   $('#pageButton').disabled = Boolean(view.publishNeedsPayment && !page);
   $('#pageSlugLabel').hidden = Boolean(page);
   $('#pageButton').textContent = page ? 'Update my page' : 'Publish my page';
@@ -747,6 +846,7 @@ function render() {
   renderSections();
   renderPage();
   renderReplies();
+  renderPlan();
   renderRequests();
   renderOrders();
   renderFeatures();
@@ -893,7 +993,7 @@ renderNotify();
 if (!shopId) showStatus('No bot found in this browser. Create your bot in the setup chat first.');
 else {
   initUpdateChat({ getView: () => view || { products: [], info: {} }, call, prepareImage, apiBase: API_BASE, shopId });
-  call('load');
+  call('load').then((ok) => { if (ok && view.payments?.enabled) recoverPayment(true); });
   // New customer questions and requests show up while the page is open, unless the owner is typing.
   window.setInterval(() => {
     const typing = document.activeElement?.matches('input, textarea, select') || !$('#itemForm').hidden;
