@@ -5,6 +5,8 @@
 // Online, every question goes to the AI. The page also keeps a copy of the
 // shop's answers and items, so without internet (or when the AI is busy) it
 // still answers the basics from that copy, without AI.
+import { FILE_ACCEPT, readFile, unreadableMessage } from './file-reader.js?v=2';
+
 const API_BASE = window.SALESBOT_API_BASE || 'https://sitecraft-ai.kammarivinaykumar216.workers.dev';
 const LAST_SHOP_KEY = 'salesbot:lastShop';
 const DATA_KEY_PREFIX = 'salesbot:data:';
@@ -25,7 +27,8 @@ function writeStore(key, value) {
 }
 
 const params = new URLSearchParams(window.location.search);
-const shopId = params.get('s') || readStore(LAST_SHOP_KEY) || '';
+// A hosted shop page (its own web address) has its shop built in; QR links use ?s=<id>.
+const shopId = window.SALESBOT_SHOP || params.get('s') || readStore(LAST_SHOP_KEY) || '';
 if (params.get('s')) writeStore(LAST_SHOP_KEY, shopId);
 
 const history = [];
@@ -61,8 +64,13 @@ function speak(text, button) {
   synth.speak(utterance);
 }
 
-function addMessage(role, text, suggestions = []) {
+function addMessage(role, text, suggestions = [], photos = []) {
   const row = element('div', `msg msg-${role}`);
+  if (photos.length) {
+    const strip = element('div', 'bubble-photos');
+    for (const url of photos) { const image = element('img', 'bubble-photo'); image.src = url; image.alt = 'Photo you sent'; strip.append(image); }
+    row.append(strip);
+  }
   row.append(element('p', 'bubble', text));
   if (role === 'bot' && text !== '…' && window.speechSynthesis) {
     const listen = element('button', 'listen', '🔊 Listen');
@@ -140,6 +148,7 @@ function showShop(shop) {
   setMeta('#ogTitle', 'content', shop.name);
   setMeta('#ogDescription', 'content', blurb || shop.name);
   document.querySelector('#shopName').textContent = shop.name;
+  document.querySelector('#sectionsNav').dataset.brand = shop.name || '';
   document.querySelector('#botName').textContent = shop.type || '';
   const hero = document.querySelector('#heroPhoto');
   hero.hidden = !shop.mainPhoto;
@@ -156,7 +165,9 @@ function showShop(shop) {
   if (shop.whatsapp) contacts.append(contactLink('WhatsApp', `https://wa.me/${whatsappNumber(shop.whatsapp)}`, true));
   if (shop.mapLink) contacts.append(contactLink('📍 Directions', shop.mapLink, true));
   document.querySelector('#chatTitle').textContent = botLabel;
-  document.querySelector('#chatFabLabel').textContent = `Ask ${shop.botName || 'the assistant'}`;
+  // A long shop name would be cut off on a phone, so a long label becomes a short one.
+  const askLabel = `Ask ${shop.botName || 'the assistant'}`;
+  document.querySelector('#chatFabLabel').textContent = askLabel.length > 24 ? 'Ask the assistant' : askLabel;
   // Search engines and link previews understand this.
   let ld = document.querySelector('#shopJsonLd');
   if (!ld) { ld = document.createElement('script'); ld.type = 'application/ld+json'; ld.id = 'shopJsonLd'; document.head.append(ld); }
@@ -240,9 +251,48 @@ function closeChat() {
   document.body.classList.remove('chat-open');
 }
 
+// Item groups found from the item names, used for the icon when an item has no photo and for the filter chips.
+const CATEGORIES = [
+  ['🔌', 'Accessories', /\b(charger|cable|adapter|power ?bank|cover|case|screen guard|tempered|mouse|keyboard|pen ?drive|memory card|bag|stand|game tools?|router)\b/i],
+  ['📱', 'Mobiles', /\b(mobile|phone|iphone|smartphone|galaxy|redmi|realme|oneplus|vivo|oppo|pixel)\b/i],
+  ['💻', 'Laptops', /\b(laptop|notebook|macbook|chromebook|ideapad|thinkpad|vivobook|inspiron|latitude|aspire|pavilion|zenbook|legion)\b/i],
+  ['📺', 'TVs', /\b(tv|television|led|oled|qled|smart tv)\b/i],
+  ['🧊', 'Fridges', /\b(fridge|refrigerator|freezer)\b/i],
+  ['🧺', 'Washing machines', /\b(washing machine|washer|dryer)\b/i],
+  ['❄️', 'AC & coolers', /\b(ac|air conditioner|cooler|split)\b/i],
+  ['🌀', 'Fans & home', /\b(fan|mixer|grinder|iron|heater|geyser|induction|cooker|oven|microwave|vacuum)\b/i],
+  ['🎧', 'Audio', /\b(headphone|headphones|earbuds?|earphones?|speaker|soundbar|airpods?|neckband|home theatre)\b/i],
+  ['⌚', 'Watches', /\b(watch|smartwatch|band)\b/i],
+  ['📷', 'Cameras', /\b(camera|cctv|tripod)\b/i],
+  ['💍', 'Jewellery', /\b(ring|chain|necklace|bangle|bangles|earring|earrings|anklet|gold|silver|diamond|pendant)\b/i],
+  ['👕', 'Clothes', /\b(saree|shirt|jeans|kurta|dress|t-?shirt|pant|trousers|lehenga)\b/i],
+  ['🥬', 'Groceries', /\b(rice|dal|oil|vegetables?|fruits?|milk|atta|sugar|spice|tomato|onion|potato)\b/i],
+  ['💊', 'Medicines', /\b(tablet|syrup|capsule|medicine|ointment)\b/i],
+];
+const categoryOf = (item) => CATEGORIES.find(([, , pattern]) => pattern.test(item.name)) || ['📦', 'Other', null];
+let categoryFilter = '';
+
+function renderCategoryChips(all) {
+  const box = document.querySelector('#categoryChips');
+  const groups = new Map();
+  for (const item of all) { const [icon, label] = categoryOf(item); groups.set(label, { icon, count: (groups.get(label)?.count || 0) + 1 }); }
+  if (groups.size < 2 || all.length < 6) { box.hidden = true; box.replaceChildren(); categoryFilter = ''; return; }
+  if (categoryFilter && !groups.has(categoryFilter)) categoryFilter = '';
+  box.hidden = false;
+  const make = (label, text) => {
+    const chip = element('button', 'category-chip', text);
+    chip.type = 'button';
+    chip.setAttribute('aria-pressed', String(categoryFilter === label));
+    chip.addEventListener('click', () => { categoryFilter = label; renderProducts(); });
+    return chip;
+  };
+  box.replaceChildren(make('', `All (${all.length})`), ...[...groups].sort((a, b) => b[1].count - a[1].count).map(([label, g]) => make(label, `${g.icon} ${label} (${g.count})`)));
+}
+
 function renderProducts() {
   const query = document.querySelector('#productSearch').value.trim().toLowerCase();
-  const items = (saved.offline?.items || []).filter((item) => !query || `${item.name} ${item.details} ${item.price}`.toLowerCase().includes(query));
+  renderCategoryChips(saved.offline?.items || []);
+  const items = (saved.offline?.items || []).filter((item) => (!query || `${item.name} ${item.details} ${item.price}`.toLowerCase().includes(query)) && (!categoryFilter || categoryOf(item)[1] === categoryFilter));
   const grid = document.querySelector('#productGrid');
   if (!items.length) { grid.replaceChildren(element('p', 'empty', 'No products found.')); return; }
   grid.replaceChildren(...items.map((item) => {
@@ -255,10 +305,15 @@ function renderProducts() {
       image.alt = '';
       image.loading = 'lazy';
       card.append(image);
-    } else card.append(element('span', 'product-no-photo', item.name.slice(0, 1).toUpperCase()));
+    } else {
+      const placeholder = element('span', 'product-no-photo', categoryOf(item)[0]);
+      placeholder.setAttribute('aria-hidden', 'true');
+      card.append(placeholder);
+    }
     card.append(element('span', 'product-name', item.name));
     if (item.price) card.append(element('span', 'product-price', item.price));
     if (item.out) card.append(element('span', 'product-out', 'Out of stock'));
+    else if (item.left) card.append(element('span', 'product-low', `Only ${item.left} left`));
     card.addEventListener('click', () => openSheet(item));
     wrap.append(card);
     if (cartOn() && !item.out) {
@@ -318,6 +373,7 @@ function renderCartBar() {
   const count = lines.reduce((sum, line) => sum + line.qty, 0);
   const total = cartTotal(lines);
   document.querySelector('#cartBar').hidden = !count;
+  document.body.classList.toggle('has-cart', Boolean(count));
   document.querySelector('#cartSummary').textContent = `${count} item${count === 1 ? '' : 's'}${total !== null ? ` · ${rupees(total)}` : ''}`;
 }
 
@@ -377,16 +433,75 @@ document.querySelector('#addThis').addEventListener('click', () => {
   sheet.close();
 });
 
+// The item's photos like a shopping app: swipe through them, tap one to see it full screen.
+function renderSheetPhotos(item) {
+  const ids = (item.photos && item.photos.length ? item.photos : [item.photo]).filter(Boolean);
+  const gallery = document.querySelector('#sheetGallery');
+  const track = document.querySelector('#sheetTrack');
+  const dots = document.querySelector('#sheetDots');
+  gallery.hidden = !ids.length;
+  track.scrollLeft = 0;
+  track.replaceChildren(...ids.map((id, index) => {
+    const slide = element('button', 'sheet-slide');
+    slide.type = 'button';
+    slide.setAttribute('aria-label', `${item.name}, photo ${index + 1} of ${ids.length}. Tap to enlarge`);
+    const image = element('img');
+    image.src = photoUrl(id);
+    image.alt = '';
+    slide.append(image);
+    slide.addEventListener('click', () => { document.querySelector('#zoomPhoto').src = photoUrl(id); document.querySelector('#zoomDialog').showModal(); });
+    return slide;
+  }));
+  dots.replaceChildren(...(ids.length > 1 ? ids.map((_, index) => element('span', index === 0 ? 'dot on' : 'dot')) : []));
+  track.onscroll = () => {
+    const index = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+    [...dots.children].forEach((dot, i) => dot.classList.toggle('on', i === index));
+  };
+}
+document.querySelector('#zoomDialog').addEventListener('click', () => document.querySelector('#zoomDialog').close());
+
+// "8GB RAM | 512GB SSD | Core i5" (or one per line) is shown as a list of short points; plain text stays a paragraph.
+function specParts(text) {
+  const parts = String(text || '').split(/\n|\||•|;|(?<=\D),(?=\s)/).map((part) => part.trim()).filter(Boolean);
+  return parts.length >= 2 && parts.every((part) => part.length <= 48) ? parts : null;
+}
+
+function renderSheetDetails(text) {
+  const box = document.querySelector('#sheetDetails');
+  const parts = specParts(text);
+  box.classList.toggle('as-specs', Boolean(parts));
+  if (!parts) { box.textContent = text; return; }
+  box.replaceChildren(...parts.map((part) => element('span', 'spec-chip', part)));
+}
+
+// Up to three other items of the same group, so a customer can compare without going back.
+function renderSimilar(item) {
+  const box = document.querySelector('#sheetSimilar');
+  const [, label] = categoryOf(item);
+  const others = (saved.offline?.items || []).filter((other) => other.key !== item.key && !other.out && categoryOf(other)[1] === label && label !== 'Other').slice(0, 3);
+  box.hidden = !others.length;
+  box.querySelector('.similar-row').replaceChildren(...others.map((other) => {
+    const card = element('button', 'similar-card');
+    card.type = 'button';
+    if (other.photo) { const image = element('img'); image.src = photoUrl(other.photo); image.alt = ''; image.loading = 'lazy'; card.append(image); }
+    else card.append(element('span', 'similar-icon', categoryOf(other)[0]));
+    card.append(element('span', 'similar-name', other.name));
+    if (other.price) card.append(element('span', 'similar-price', other.price));
+    card.addEventListener('click', () => openSheet(other));
+    return card;
+  }));
+}
+
 function openSheet(item) {
   sheetProduct = item;
-  const image = document.querySelector('#sheetPhoto');
-  image.hidden = !item.photo;
-  if (item.photo) image.src = photoUrl(item.photo);
+  renderSheetPhotos(item);
   document.querySelector('#sheetName').textContent = item.name;
-  document.querySelector('#sheetPrice').textContent = [item.price, item.out ? 'Out of stock' : ''].filter(Boolean).join(' · ');
-  document.querySelector('#sheetDetails').textContent = item.details || '';
+  document.querySelector('#sheetPrice').textContent = [item.price, item.out ? 'Out of stock' : item.left ? `Only ${item.left} left` : ''].filter(Boolean).join(' · ');
+  renderSheetDetails(item.details || '');
+  renderSimilar(item);
   document.querySelector('#addThis').hidden = !cartOn() || item.out;
-  sheet.showModal();
+  if (!sheet.open) sheet.showModal();
+  sheet.scrollTop = 0;
 }
 
 function renderAbout(shop, faqs) {
@@ -439,13 +554,14 @@ function setupSections() {
   const visible = { aboutSection: hasAbout, productsSection: items.length > 0, photosSection: gallery.length > 0, infoSection: !sections.info.hidden, requestsSection: anyRequest };
   for (const link of sectionsNav.querySelectorAll('[data-section]')) link.hidden = !visible[link.dataset.section];
   sectionsNav.hidden = Object.values(visible).filter(Boolean).length < 2;
+  // Computer screens: every other visible section gets a light background, whichever sections are shown.
+  [...document.querySelectorAll('#sections .block')].filter((block) => !block.hidden).forEach((block, index) => block.classList.toggle('alt', index % 2 === 1));
   for (const button of document.querySelectorAll('#requestButtons [data-form]')) {
     button.hidden = !features[{ photo: 'photo', preorder: 'preorder', order: 'orderStatus' }[button.dataset.form]];
   }
   document.querySelector('#fabRow').hidden = false;
   const voiceOn = talkSupported && features.voice !== false;
   talkButton.hidden = !voiceOn;
-  document.querySelector('#micFab').hidden = !voiceOn;
   if (items.length) renderProducts();
   document.querySelector('#photoGrid').replaceChildren(...gallery.map((photoId) => {
     const link = element('a', 'gallery-photo');
@@ -483,7 +599,21 @@ document.querySelector('#askThis').addEventListener('click', () => {
 });
 document.querySelector('#chatFab').addEventListener('click', () => openChat());
 document.querySelector('#chatClose').addEventListener('click', closeChat);
-document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !chatSheet.hidden && !sheet.open) closeChat(); });
+
+// A bigger chat on a computer screen: the owner's customers can read long answers comfortably. The choice is remembered.
+const chatSheetEl = document.querySelector('#chatSheet');
+const expandButton = document.querySelector('#chatExpand');
+function setChatLarge(large) {
+  chatSheetEl.classList.toggle('is-large', large);
+  expandButton.setAttribute('aria-pressed', String(large));
+  expandButton.setAttribute('aria-label', large ? 'Make the chat smaller' : 'Make the chat bigger');
+  expandButton.title = large ? 'Smaller chat' : 'Bigger chat';
+  expandButton.textContent = large ? '⤡' : '⤢';
+  try { localStorage.setItem('salesbot:chatLarge', large ? '1' : '0'); } catch {}
+}
+expandButton.addEventListener('click', () => setChatLarge(!chatSheetEl.classList.contains('is-large')));
+try { if (localStorage.getItem('salesbot:chatLarge') === '1') setChatLarge(true); } catch {}
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !chatSheet.hidden && !sheet.open && document.querySelector('#attachMenu').hidden) closeChat(); });  // Escape first closes the photo menu, then the chat
 document.querySelector('#shareButton').addEventListener('click', async () => {
   const url = window.location.href.split('#')[0];
   const title = saved?.shop?.name || document.title;
@@ -686,6 +816,59 @@ function itemLine(item) {
   return `• ${item.name}${item.price ? ` — ${item.price}` : ''}${item.out ? ' (out of stock)' : ''}`;
 }
 
+// Words that mean timings, address or phone, in English, Telugu and Hindi.
+function quickAnswer(lower, shop) {
+  if (/\b(timings?|time|open|opening|closing|close|closed|hours|holiday)\b|సమయం|టైమింగ్|సెలవు|टाइम|समय|खुलने|छुट्टी/.test(lower)) {
+    return [shop.timings && `Timings: ${shop.timings}`, shop.weeklyHoliday && `Weekly holiday: ${shop.weeklyHoliday}`].filter(Boolean).join('\n');
+  }
+  if (/\b(address|where|location|directions?|map|reach)\b|చిరునామా|ఎక్కడ|पता|कहाँ/.test(lower)) return shop.address || '';
+  if (/\b(phone|call|number|contact|whatsapp)\b|ఫోన్|नंबर|फोन/.test(lower)) return shop.call ? `Call us: ${shop.call}` : '';
+  return '';
+}
+
+// Plain questions about the shop's timings, address or phone are answered from the saved shop details, with no AI
+// (so no cost to the shop). Only questions made of these simple words qualify; anything else goes to the AI.
+const FREE_TOPICS = [
+  ['timings', /\b(timings?|time|opening|open|closing|hours)\b/, ['timing', 'timings', 'time', 'opening', 'open', 'closing', 'hours', 'working', 'shop', 'store', 'your', 'the', 'what', 'are', 'is', 'when', 'do', 'you', 'entha', 'enti', 'enta', 'yenti', 'kya', 'hai', 'ka', 'ki', 'mi', 'mee', 'meeru', 'ela', 'cheppandi', 'tell', 'me', 'please', 'pls', 'of', 'ur']],
+  ['address', /\b(address|location|where|ekkada|kahan|directions?)\b/, ['address', 'location', 'where', 'is', 'are', 'the', 'your', 'shop', 'store', 'ur', 'ekkada', 'undi', 'unnaru', 'unnara', 'hai', 'kahan', 'directions', 'direction', 'tell', 'me', 'what', 'please', 'pls', 'of', 'map', 'located']],
+  ['phone', /\b(phone|number|contact|mobile|whatsapp)\b/, ['phone', 'number', 'contact', 'mobile', 'whatsapp', 'what', 'is', 'the', 'your', 'shop', 'ur', 'tell', 'me', 'please', 'pls', 'of', 'no', 'details', 'entha', 'enti', 'kya', 'hai']],
+];
+// Greetings, thanks and goodbyes need no AI: a short fixed reply in the customer's script (English, Telugu or Hindi).
+const SMALL_TALK = [
+  ['greeting', ['hi', 'hii', 'hiii', 'hello', 'helo', 'hey', 'hai', 'namaste', 'namaskaram', 'namaskar', 'good', 'morning', 'afternoon', 'evening', 'sir', 'madam', 'anna', 'bhai', 'నమస్కారం', 'నమస్తే', 'హాయ్', 'హలో', 'नमस्ते', 'हेलो', 'हैलो']],
+  ['thanks', ['thanks', 'thank', 'you', 'thx', 'tq', 'thanku', 'ok', 'okay', 'dhanyavadalu', 'dhanyavad', 'shukriya', 'ధన్యవాదాలు', 'థాంక్స్', 'ఓకే', 'धन्यवाद', 'शुक्रिया', 'थैंक्स', 'ओके']],
+  ['bye', ['bye', 'goodbye', 'tata', 'బై', 'बाय']],
+];
+function smallTalk(question) {
+  const tokens = String(question || '').toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
+  if (!tokens.length || tokens.length > 4 || !saved?.shop) return '';
+  const kind = SMALL_TALK.find(([, words]) => tokens.every((token) => words.includes(token)) && !(tokens.length === 1 && tokens[0] === 'you'))?.[0];
+  if (!kind) return '';
+  const script = /[\u0C00-\u0C7F]/.test(question) ? 'te' : /[\u0900-\u097F]/.test(question) ? 'hi' : 'en';
+  const name = saved.shop.botName || `the assistant of ${saved.shop.name}`;
+  const text = {
+    greeting: { en: `Hi! I'm ${name}. Ask me about items, prices, offers or timings.`, te: `నమస్కారం! నేను ${name}. వస్తువులు, ధరలు, ఆఫర్లు, టైమింగ్స్ గురించి అడగండి.`, hi: `नमस्ते! मैं ${name} हूँ। आइटम, कीमत, ऑफर या समय के बारे में पूछिए।` },
+    thanks: { en: "You're welcome! Anything else I can help with?", te: 'ధన్యవాదాలు! ఇంకేమైనా సహాయం కావాలా?', hi: 'आपका स्वागत है! और कुछ पूछना है?' },
+    bye: { en: 'Thank you for visiting! Have a nice day.', te: 'ధన్యవాదాలు! మళ్ళీ రండి.', hi: 'धन्यवाद! फिर आइए।' },
+  }[kind][script];
+  return text;
+}
+
+function freeAnswer(question) {
+  if (!saved?.shop) return '';
+  const lower = String(question || '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+  const tokens = lower.split(' ').filter(Boolean);
+  if (!tokens.length || tokens.length > 7) return '';
+  const shop = saved.shop;
+  for (const [topic, key, vocabulary] of FREE_TOPICS) {
+    if (!key.test(lower) || !tokens.every((token) => vocabulary.includes(token))) continue;
+    if (topic === 'timings') return [shop.timings && `Timings: ${shop.timings}`, shop.weeklyHoliday && `Weekly holiday: ${shop.weeklyHoliday}`].filter(Boolean).join('\n');
+    if (topic === 'address') return shop.address ? `Address: ${shop.address}` : '';
+    return shop.call ? `Call us: ${shop.call}` : '';
+  }
+  return '';
+}
+
 function offlineAnswer(question) {
   if (!saved) return 'I need the internet to answer. Please connect, or ask at the counter.';
   const shop = saved.shop;
@@ -705,43 +888,194 @@ function offlineAnswer(question) {
   const faqHits = faqs.map((faq) => ({ faq, s: score(faq.q) * 2 + score(faq.a) })).filter((hit) => hit.s > 0)
     .sort((a, b) => b.s - a.s).slice(0, 2).map((hit) => `${hit.faq.q}\n→ ${hit.faq.a}`);
   if (!itemHits.length && !faqHits.length) {
+    // Typed questions such as "timings?" or "where is the shop": the shop's own details.
+    const quick = quickAnswer(String(question).toLowerCase(), shop);
+    if (quick) return quick;
     return 'I could not find that in the saved answers. Please ask at the counter, or try again with internet.';
   }
   return [...itemHits, ...faqHits].join('\n\n');
 }
 
+// ---- Photos in the chat ----
+// The customer adds photos (gallery or camera) and asks about them, typing or by voice (talk mode). The AI
+// looks at them to understand the question and answers from the shop's own information. They are not saved.
+const MAX_CHAT_PHOTOS = 3;
+const staged = []; // { url, image: { mimeType, data } }
+const MAX_CHAT_FILES = 2;
+const stagedFiles = []; // { name, kind: 'pdf' | 'text', mimeType, data, text }
+const attachTray = document.querySelector('#attachTray');
+const attachMenu = document.querySelector('#attachMenu');
+const attachButton = document.querySelector('#attach');
+const fileGallery = document.querySelector('#fileGallery');
+const fileCamera = document.querySelector('#fileCamera');
+
+function renderTray() {
+  attachTray.replaceChildren(...staged.map((photo, index) => {
+    const cell = element('div', 'attach-thumb');
+    const image = element('img');
+    image.src = photo.url;
+    image.alt = `Photo ${index + 1}`;
+    const remove = element('button', 'attach-remove', '×');
+    remove.type = 'button';
+    remove.setAttribute('aria-label', `Remove photo ${index + 1}`);
+    remove.addEventListener('click', () => { URL.revokeObjectURL(photo.url); staged.splice(staged.indexOf(photo), 1); renderTray(); });
+    cell.append(image, remove);
+    return cell;
+  }), ...stagedFiles.map((file) => {
+    const chip = element('div', 'attach-file');
+    chip.append(element('span', 'attach-file-name', `${file.kind === 'pdf' ? '📕' : '📄'} ${file.name}`));
+    const remove = element('button', 'attach-file-remove', '×');
+    remove.type = 'button';
+    remove.setAttribute('aria-label', `Remove ${file.name}`);
+    remove.addEventListener('click', () => { stagedFiles.splice(stagedFiles.indexOf(file), 1); renderTray(); });
+    chip.append(remove);
+    return chip;
+  }));
+  attachTray.hidden = !staged.length && !stagedFiles.length;
+  chat.scrollTop = chat.scrollHeight;
+}
+
+async function addPhotos(fileList) {
+  const files = Array.from(fileList || []).filter((file) => /^image\//.test(file.type));
+  if (!files.length) return;
+  for (const file of files) {
+    if (staged.length >= MAX_CHAT_PHOTOS) { addMessage('bot', `You can send up to ${MAX_CHAT_PHOTOS} photos at a time.`); break; }
+    try {
+      staged.push({ url: URL.createObjectURL(file), image: await prepareImage(file) });
+    } catch {
+      addMessage('bot', 'I could not read that photo. Please try another one.');
+    }
+  }
+  renderTray();
+  if (!talking) input.focus();
+}
+
+// Files: PDFs go to the AI as they are; Word, Excel, PowerPoint and text files are read here first. A file that
+// cannot be opened is explained to the customer, who is asked to type the question or send a photo instead.
+async function addFiles(fileList) {
+  const failed = [];
+  for (const file of Array.from(fileList || [])) {
+    if (/^image\//.test(file.type)) { await addPhotos([file]); continue; }
+    const opened = await readFile(file);
+    if (!opened.ok) failed.push(opened);
+    else if (opened.kind === 'pdf' && stagedFiles.some((staged) => staged.kind === 'pdf')) failed.push({ name: file.name, reason: 'only one PDF can be sent at a time' });
+    else if (stagedFiles.length >= MAX_CHAT_FILES) failed.push({ name: file.name, reason: `only ${MAX_CHAT_FILES} files can be sent at a time` });
+    else stagedFiles.push(opened);
+  }
+  renderTray();
+  if (failed.length) addMessage('bot', unreadableMessage(failed));
+  if (!talking) input.focus();
+}
+
+function openAttachMenu() {
+  attachMenu.hidden = false;
+  attachButton.setAttribute('aria-expanded', 'true');
+}
+function closeAttachMenu() {
+  attachMenu.hidden = true;
+  attachButton.setAttribute('aria-expanded', 'false');
+}
+const toggleAttachMenu = () => (attachMenu.hidden ? openAttachMenu() : closeAttachMenu());
+
+// Camera: a phone opens its own camera app; a computer shows a live camera box.
+const cameraDialog = document.querySelector('#cameraDialog');
+const cameraVideo = document.querySelector('#cameraVideo');
+let cameraStream = null;
+function stopCamera() {
+  cameraStream?.getTracks().forEach((track) => track.stop());
+  cameraStream = null;
+  cameraVideo.srcObject = null;
+}
+async function takePhoto() {
+  closeAttachMenu();
+  if (window.matchMedia('(pointer: coarse)').matches || !navigator.mediaDevices?.getUserMedia) { fileCamera.click(); return; }
+  try {
+    cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+    cameraVideo.srcObject = cameraStream;
+    cameraDialog.showModal();
+  } catch {
+    // No camera or no permission: let the customer choose a picture instead.
+    stopCamera();
+    fileGallery.click();
+  }
+}
+document.querySelector('#cameraSnap').addEventListener('click', () => {
+  const canvas = document.createElement('canvas');
+  canvas.width = cameraVideo.videoWidth || 1280;
+  canvas.height = cameraVideo.videoHeight || 720;
+  canvas.getContext('2d').drawImage(cameraVideo, 0, 0, canvas.width, canvas.height);
+  canvas.toBlob((blob) => { if (blob) addPhotos([new File([blob], 'camera.jpg', { type: 'image/jpeg' })]); }, 'image/jpeg', 0.9);
+  cameraDialog.close();
+});
+document.querySelector('#cameraCancel').addEventListener('click', () => cameraDialog.close());
+cameraDialog.addEventListener('close', stopCamera);
+
+attachButton.addEventListener('click', (event) => { event.stopPropagation(); toggleAttachMenu(); });
+document.querySelector('#talkPhoto').addEventListener('click', (event) => { event.stopPropagation(); toggleAttachMenu(); });
+document.querySelector('#attachGallery').addEventListener('click', () => { closeAttachMenu(); fileGallery.click(); });
+document.querySelector('#attachCamera').addEventListener('click', takePhoto);
+const fileDocs = document.querySelector('#fileDocs');
+fileDocs.accept = `image/*,${FILE_ACCEPT}`;
+document.querySelector('#attachFile').addEventListener('click', () => { closeAttachMenu(); fileDocs.click(); });
+fileDocs.addEventListener('change', () => { addFiles(fileDocs.files); fileDocs.value = ''; });
+fileGallery.addEventListener('change', () => { addPhotos(fileGallery.files); fileGallery.value = ''; });
+fileCamera.addEventListener('change', () => { addPhotos(fileCamera.files); fileCamera.value = ''; });
+document.addEventListener('click', (event) => { if (!attachMenu.hidden && !attachMenu.contains(event.target)) closeAttachMenu(); });
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeAttachMenu(); });
+// The photo button next to the microphone: open the chat with the photo choices.
+
 // Returns the reply shown (so talk mode can read it aloud).
 async function ask(text, product = null, { voice = false } = {}) {
-  const question = String(text || '').trim();
-  if (!question || busy) return '';
-  addMessage('customer', question);
+  const photos = staged.splice(0);
+  const files = stagedFiles.splice(0);
+  // A photo or a file alone is enough: it is sent with a plain question.
+  const question = String(text || '').trim() || (files.length ? 'Please read my file and help me.' : photos.length ? 'Do you have this? Please look at my photo.' : '');
+  if (!question || busy) { staged.unshift(...photos); stagedFiles.unshift(...files); return ''; }
+  if ((photos.length || files.length) && !navigator.onLine) {
+    staged.unshift(...photos);
+    stagedFiles.unshift(...files);
+    addMessage('bot', 'Photos and files need the internet. Please connect and try again, or ask in words.');
+    return '';
+  }
+  addMessage('customer', files.length ? `${question}\n${files.map((file) => `📎 ${file.name}`).join('\n')}` : question, [], photos.map((photo) => photo.url));
+  renderTray();
   input.value = '';
   if (!navigator.onLine) {
     const answer = offlineAnswer(question);
     addMessage('bot', answer, OFFLINE_CHIPS);
     return answer;
   }
+  // Timings, address and phone are answered from the shop's saved details: instant, and no AI cost.
+  if (!photos.length && !files.length && !product && !voice) {
+    const free = smallTalk(question) || freeAnswer(question);
+    if (free) {
+      history.push({ role: 'customer', text: question }, { role: 'bot', text: free });
+      addMessage('bot', free, ['Items & prices', 'Offers']);
+      return free;
+    }
+  }
   busy = true;
   send.disabled = true;
+  let limitCode = '';
   const typing = addMessage('bot', '…');
   typing.classList.add('typing');
   try {
     const response = await fetch(`${API_BASE}/api/botcraft/ask`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ s: shopId, text: question, history: history.slice(-HISTORY_LIMIT), product: product?.key || undefined, voice: voice || undefined }),
+      body: JSON.stringify({ s: shopId, text: question, history: history.slice(-HISTORY_LIMIT), product: product?.key || undefined, voice: voice || undefined, images: photos.length ? photos.map((photo) => photo.image) : undefined, documents: files.filter((file) => file.kind === 'pdf').map((file) => ({ mimeType: file.mimeType, data: file.data })).slice(0, 2), fileTexts: files.filter((file) => file.kind === 'text').map((file) => ({ name: file.name, text: file.text })).slice(0, 3) }),
     });
     const data = await response.json();
     typing.remove();
-    if (!response.ok || !data.ok) throw new Error(data.error);
-    history.push({ role: 'customer', text: question }, { role: 'bot', text: data.reply });
+    if (!response.ok || !data.ok) { limitCode = data.code || ''; throw new Error(data.error); }
+    history.push({ role: 'customer', text: [question, photos.length ? `[sent ${photos.length} photo${photos.length === 1 ? '' : 's'}]` : '', files.length ? `[sent ${files.length} file${files.length === 1 ? '' : 's'}]` : ''].filter(Boolean).join(' ') }, { role: 'bot', text: data.reply });
     addMessage('bot', data.reply, data.suggestions || []);
     return data.reply;
   } catch {
     // No connection or the AI is busy: answer from the saved copy.
     typing.remove();
     const answer = offlineAnswer(question);
-    addMessage('bot', `(Basic answer — AI not available right now)\n${answer}`, OFFLINE_CHIPS);
+    addMessage('bot', `(Basic answer — ${limitCode === 'no_replies' ? 'the AI assistant is resting for now' : limitCode === 'low_credits' ? 'voice, photos and files need more AI credits than this shop has left, so please type your question' : limitCode === 'daily_limit' || limitCode === 'visitor_limit' ? 'too many questions for today' : 'AI not available right now'})\n${answer}`, OFFLINE_CHIPS);
     return answer;
   } finally {
     busy = false;
@@ -772,6 +1106,7 @@ let recognizer = null;
 const talkSaid = document.querySelector('#talkSaid');
 const talkNote = document.querySelector('#talkNote');
 const TALK_NOTE = 'Your phone turns your voice into text. Never say passwords, OTPs or bank details.';
+const TALK_NOTE_V2 = 'Just speak and pause: I answer in my voice. Never say passwords, OTPs or bank details.';
 
 function setTalkState(state, status) {
   talkState = state;
@@ -779,7 +1114,7 @@ function setTalkState(state, status) {
   talkStatus.textContent = status;
   talkOrb.textContent = state === 'speaking' ? '🔊' : state === 'thinking' ? '…' : state === 'listening' ? '⏹' : '🎙️';
   talkOrb.setAttribute('aria-label', state === 'listening' ? 'Done speaking' : state === 'speaking' ? 'Stop and talk' : 'Tap to talk');
-  document.querySelector('#micFab').classList.toggle('active', talking);
+  talkButton.classList.toggle('active', talking);
 }
 
 // Reads a reply aloud; resolves when it ends (or fails).
@@ -847,18 +1182,230 @@ function listen() {
   try { recognizer.start(); } catch { setTalkState('idle', 'Tap to talk'); }
 }
 
+// ---- Voice to voice ----
+// The customer speaks; the recording goes to the server, where the AI hears it directly (no phone speech-to-text
+// that spoils Telugu), answers from the shop's information, and the answer comes back as a natural voice. The page
+// listens again by itself, so it is a conversation: speak, pause, hear the answer, speak again. If the server
+// cannot do this (or the phone has no microphone access to the audio engine) the older mode below is used.
+const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+const voiceToVoice = Boolean(navigator.mediaDevices?.getUserMedia && AudioContextClass && window.AudioWorkletNode);
+let voiceServerOk = true;
+const useVoiceToVoice = () => voiceToVoice && voiceServerOk;
+
+const WORKLET_CODE = "class PcmCapture extends AudioWorkletProcessor { process(inputs) { const channel = inputs[0] && inputs[0][0]; if (channel) this.port.postMessage(channel.slice(0)); return true; } } registerProcessor('pcm-capture', PcmCapture);";
+const VAD = { minSpeechMs: 350, endSilenceMs: 1300, noSpeechMs: 9000, maxMs: 25000, floor: 0.012 };
+
+// 16 kHz, 16 bit, mono WAV from the captured sound.
+function encodeWav(samples, sampleRate) {
+  const target = 16000;
+  const ratio = sampleRate / target;
+  const length = Math.floor(samples.length / ratio);
+  const buffer = new ArrayBuffer(44 + length * 2);
+  const view = new DataView(buffer);
+  const write = (offset, text) => { for (let i = 0; i < text.length; i += 1) view.setUint8(offset + i, text.charCodeAt(i)); };
+  write(0, 'RIFF'); view.setUint32(4, 36 + length * 2, true); write(8, 'WAVE'); write(12, 'fmt ');
+  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+  view.setUint32(24, target, true); view.setUint32(28, target * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+  write(36, 'data'); view.setUint32(40, length * 2, true);
+  for (let i = 0; i < length; i += 1) {
+    // Average the samples that fall in this 16 kHz step (a simple low-pass before shrinking).
+    const from = Math.floor(i * ratio);
+    const to = Math.min(samples.length, Math.max(from + 1, Math.floor((i + 1) * ratio)));
+    let sum = 0;
+    for (let j = from; j < to; j += 1) sum += samples[j];
+    const value = Math.max(-1, Math.min(1, sum / (to - from)));
+    view.setInt16(44 + i * 2, value < 0 ? value * 0x8000 : value * 0x7fff, true);
+  }
+  return new Uint8Array(buffer);
+}
+function bytesToBase64(bytes) {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary);
+}
+
+// Records until the customer stops talking: speech starts, then a pause ends it. Resolves
+// { reason: 'speech' | 'silence' | 'tapped' | 'long', samples, sampleRate }.
+function captureSpeech(onLevel) {
+  let stream; let context; let node; let finish;
+  const chunks = [];
+  const result = new Promise((resolve) => { finish = resolve; });
+  let done = false;
+  const stop = (reason) => {
+    if (done) return;
+    done = true;
+    stream?.getTracks().forEach((track) => track.stop());
+    const sampleRate = context?.sampleRate || 48000;
+    context?.close().catch(() => {});
+    const total = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
+    const samples = new Float32Array(total);
+    let offset = 0;
+    for (const chunk of chunks) { samples.set(chunk, offset); offset += chunk.length; }
+    finish({ reason, samples, sampleRate });
+  };
+  const ready = (async () => {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    context = new AudioContextClass();
+    const url = URL.createObjectURL(new Blob([WORKLET_CODE], { type: 'text/javascript' }));
+    await context.audioWorklet.addModule(url);
+    URL.revokeObjectURL(url);
+    const source = context.createMediaStreamSource(stream);
+    node = new AudioWorkletNode(context, 'pcm-capture');
+    const mute = context.createGain();
+    mute.gain.value = 0; // the microphone is never played back
+    source.connect(node); node.connect(mute); mute.connect(context.destination);
+    const started = performance.now();
+    let windowSum = 0; let windowCount = 0; let windowStart = started;
+    let floor = 0; let calibrated = false; let speechMs = 0; let silenceMs = 0; let spoke = false;
+    node.port.onmessage = (event) => {
+      if (done) return;
+      const chunk = event.data;
+      chunks.push(chunk);
+      for (let i = 0; i < chunk.length; i += 1) windowSum += chunk[i] * chunk[i];
+      windowCount += chunk.length;
+      const now = performance.now();
+      if (now - windowStart < 60) return;
+      const level = Math.sqrt(windowSum / Math.max(1, windowCount));
+      const span = now - windowStart;
+      windowSum = 0; windowCount = 0; windowStart = now;
+      onLevel?.(level);
+      // The first moments set what "quiet" sounds like in this place. The quietest moment counts, so a customer
+      // who starts talking the instant they tap is not mistaken for background noise.
+      if (!calibrated) { floor = floor ? Math.min(floor, level) : level; if (now - started > 350) calibrated = true; return; }
+      const threshold = Math.min(0.06, Math.max(VAD.floor, floor * 3));
+      if (level > threshold) { speechMs += span; silenceMs = 0; if (speechMs >= VAD.minSpeechMs) spoke = true; }
+      else if (spoke) silenceMs += span;
+      if (spoke && silenceMs >= VAD.endSilenceMs) stop('speech');
+      else if (!spoke && now - started > VAD.noSpeechMs) stop('silence');
+      else if (now - started > VAD.maxMs) stop(spoke ? 'long' : 'silence');
+    };
+  })();
+  return { ready, result, stop };
+}
+
+let capture = null;
+let playback = null;
+let playbackDone = null;
+function stopPlayback() {
+  if (playback) { playback.pause(); playback = null; }
+  playbackDone?.();
+  playbackDone = null;
+}
+function playAnswer(audio) {
+  return new Promise((resolve) => {
+    playbackDone = resolve;
+    playback = new Audio(`data:${audio.mimeType};base64,${audio.data}`);
+    playback.onended = () => { playback = null; playbackDone = null; resolve(); };
+    playback.onerror = () => { playback = null; playbackDone = null; resolve(); };
+    playback.play().catch(() => { playback = null; playbackDone = null; resolve(); });
+  });
+}
+function stopVoice() {
+  capture?.stop('tapped');
+  capture = null;
+  stopPlayback();
+}
+
+async function listenVoice() {
+  if (!talking) return;
+  window.speechSynthesis?.cancel();
+  stopPlayback();
+  setTalkState('listening', 'Listening… speak, and pause when you finish');
+  const session = captureSpeech((level) => talkPanel.style.setProperty('--level', String(Math.min(1, level * 12))));
+  capture = session;
+  try {
+    await session.ready;
+  } catch (error) {
+    capture = null;
+    session.stop('tapped');
+    if (error?.name === 'NotAllowedError' || error?.name === 'SecurityError') { talking = false; setTalkState('idle', 'Please allow the microphone for this page, then tap to talk.'); return; }
+    if (error?.name === 'NotFoundError') { talking = false; setTalkState('idle', 'No microphone was found on this device.'); return; }
+    // Anything else: use the older mode on this phone.
+    useOlderVoice();
+    return;
+  }
+  const recorded = await session.result;
+  if (capture === session) capture = null;
+  if (!talking) return;
+  if (recorded.reason === 'silence' || recorded.samples.length < recorded.sampleRate * 0.4) {
+    setTalkState('idle', 'I didn’t hear anything. Tap to talk.');
+    return;
+  }
+  if (!navigator.onLine) { setTalkState('idle', 'Voice needs the internet. Please check your connection and tap to talk.'); return; }
+  setTalkState('thinking', 'Thinking…');
+  const photos = staged.splice(0);
+  renderTray();
+  let data;
+  try {
+    const response = await fetch(`${API_BASE}/api/botcraft/voice`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        s: shopId, history: history.slice(-HISTORY_LIMIT),
+        audio: { mimeType: 'audio/wav', data: bytesToBase64(encodeWav(recorded.samples, recorded.sampleRate)) },
+        images: photos.length ? photos.map((photo) => photo.image) : undefined,
+      }),
+    });
+    data = await response.json();
+    if (!response.ok || !data.ok) {
+      staged.unshift(...photos); renderTray();
+      // This server does not do voice to voice (or is busy): the older mode takes over; limits are shown as they are.
+      if (!data.code && (response.status === 404 || response.status >= 500)) {
+        useOlderVoice();
+        return;
+      }
+      setTalkState('idle', data.error || 'The assistant is busy. Tap to talk.');
+      return;
+    }
+  } catch {
+    staged.unshift(...photos); renderTray();
+    setTalkState('idle', 'Could not reach the assistant. Check your connection and tap to talk.');
+    return;
+  }
+  if (!talking) return;
+  if (data.noSpeech || !data.reply) {
+    staged.unshift(...photos); renderTray();
+    setTalkState('idle', 'I didn’t catch that. Tap to talk.');
+    return;
+  }
+  const heard = String(data.heard || '').trim() || 'Voice message';
+  addMessage('customer', heard, [], photos.map((photo) => photo.url));
+  history.push({ role: 'customer', text: photos.length ? `${heard} [sent ${photos.length} photo${photos.length === 1 ? '' : 's'}]` : heard }, { role: 'bot', text: data.reply });
+  addMessage('bot', data.reply, data.suggestions || []);
+  talkHeard.textContent = heard;
+  talkSaid.textContent = String(data.reply).replace(/\s+/g, ' ').slice(0, 220);
+  setTalkState('speaking', 'Speaking… tap to interrupt');
+  if (data.audio?.data) { talkNote.textContent = TALK_NOTE_V2; await playAnswer(data.audio); }
+  else { talkNote.textContent = 'The answer is read with your phone’s own voice.'; await speakText(data.reply); }
+  if (talking && talkState === 'speaking') listenVoice();
+}
+
+// The server cannot do voice to voice (or this phone cannot record it): use the older speech mode from now on.
+function useOlderVoice() {
+  voiceServerOk = false;
+  talkNote.textContent = TALK_NOTE;
+  talkLang.hidden = false;
+  if (!Recognition) { talking = false; setTalkState('idle', 'Voice is not available on this phone. You can type your question.'); return; }
+  listen();
+}
+
+const startListening = () => (useVoiceToVoice() ? listenVoice() : listen());
+
 function startTalk() {
   openChat({ focus: false });
   talking = true;
   talkSaid.textContent = '';
-  talkNote.textContent = TALK_NOTE;
+  talkNote.textContent = useVoiceToVoice() ? TALK_NOTE_V2 : TALK_NOTE;
+  // The new voice mode finds the language by itself; the language box is for the older mode only.
+  talkLang.hidden = useVoiceToVoice();
   talkPanel.hidden = false;
   form.hidden = true;
-  listen();
+  startListening();
 }
 
 function endTalk() {
   talking = false;
+  stopVoice();
   recognizer?.abort();
   recognizer = null;
   window.speechSynthesis?.cancel();
@@ -867,7 +1414,7 @@ function endTalk() {
   setTalkState('idle', 'Tap to talk');
 }
 
-if (Recognition && window.speechSynthesis) {
+if (voiceToVoice || (Recognition && window.speechSynthesis)) {
   const saved = readStore(TALK_LANG_KEY);
   const browser = (navigator.language || '').slice(0, 2);
   const preferred = saved || TALK_LANGS.find(([code]) => code.startsWith(browser) && browser !== 'en')?.[0] || 'te-IN';
@@ -879,15 +1426,22 @@ if (Recognition && window.speechSynthesis) {
   }));
   talkSupported = true;
   talkButton.addEventListener('click', startTalk);
-  document.querySelector('#micFab').addEventListener('click', () => { if (talking) { openChat({ focus: false }); } else startTalk(); });
   document.querySelector('#talkEnd').addEventListener('click', endTalk);
   talkLang.addEventListener('change', () => {
     writeStore(TALK_LANG_KEY, talkLang.value);
+    if (useVoiceToVoice()) return;
     if (talkState === 'listening') recognizer?.abort();
     else if (talking) listen();
   });
   talkOrb.addEventListener('click', () => {
-    if (!talking) { talking = true; listen(); return; }
+    if (!talking) { talking = true; startListening(); return; }
+    if (useVoiceToVoice()) {
+      // Tapping while listening sends now; while speaking it interrupts and listens; while idle it starts.
+      if (talkState === 'listening') capture?.stop('tapped');
+      else if (talkState === 'speaking') { stopPlayback(); talkState = 'interrupted'; listenVoice(); }
+      else if (talkState === 'idle') listenVoice();
+      return;
+    }
     if (talkState === 'listening') recognizer?.stop();
     else if (talkState === 'speaking') { talkState = 'interrupted'; listen(); }
     else if (talkState === 'idle') listen();

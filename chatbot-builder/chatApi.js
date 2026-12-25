@@ -4,8 +4,12 @@
  * stays on the Worker. If the Worker is unreachable or not configured yet,
  * the local demo in mockChat.js answers instead, so the page never breaks.
  */
+import { readFile } from './file-reader.js?v=2';
 import { sendChatAction as sendDemoAction } from './mockChat.js?v=20261031b';
 
+export let premiumVoiceKnown = false; // set from the server's replies: premium voice (ElevenLabs) is on
+export const premiumVoiceOn = () => premiumVoiceKnown || Boolean(ownerView?.premiumVoice);
+export const apiBase = () => API_BASE;
 const API_BASE = window.BOTCRAFT_API_BASE || 'https://sitecraft-ai.kammarivinaykumar216.workers.dev';
 const SEND_AS_IMAGE = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_IMAGE_SIDE = 1600;
@@ -107,6 +111,21 @@ export function rememberBotName(name) {
 }
 
 // Opens another bot of this browser (or a new one) by reloading the page.
+// Deletes this bot everywhere (the server and this browser), so the owner can start again from the first question.
+export async function deleteCurrentBot() {
+  const id = shopId;
+  const response = await fetch(`${API_BASE}/api/botcraft/owner`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ shopId: id, action: 'delete_bot', confirm: 'DELETE' }),
+  });
+  const data = await response.json().catch(() => ({}));
+  // 404: the server never saved this bot (no chat yet), so there is nothing to delete there.
+  if (!(response.ok && data.ok) && response.status !== 404) throw new Error(data.error || 'Could not delete the bot. Please try again.');
+  writeBots(readBots().filter((bot) => bot.id !== id));
+  try { localStorage.removeItem(SHOP_ID_KEY); } catch {}
+}
+
 export function openBot(id) {
   try { localStorage.setItem(SHOP_ID_KEY, id); } catch {}
   window.location.reload();
@@ -159,14 +178,21 @@ async function buildPayload(action) {
   const text = String(action.text ?? action.option?.value ?? '').trim();
   const images = [];
   const otherFiles = [];
+  const documents = []; // PDFs, which the AI opens itself
+  const fileTexts = []; // the text read from Word, Excel, PowerPoint, text and similar files
   for (const attachment of action.attachments ?? []) {
     const image = attachment.isImage ? await prepareImage(attachment.file) : null;
-    if (image) images.push(image);
-    else otherFiles.push(attachment.name);
+    if (image) { images.push(image); continue; }
+    if (attachment.isImage) { otherFiles.push(attachment.name); continue; }
+    // Open the file as far as possible; only what cannot be opened is reported to the AI as unreadable.
+    const opened = await readFile(attachment.file);
+    if (opened.ok && opened.kind === 'pdf' && documents.length < 2) documents.push({ mimeType: opened.mimeType, data: opened.data });
+    else if (opened.ok && opened.kind === 'text' && fileTexts.length < 3) fileTexts.push({ name: opened.name, text: opened.text });
+    else otherFiles.push(opened.ok ? `${attachment.name} (too many files at once)` : `${attachment.name} (${opened.reason})`);
   }
   const formAnswers = action.formAnswers ?? [];
   // forms: this page shows question forms (older pages get the questions as text).
-  return { shopId, forms: true, language: action.language, text, images, otherFiles, formAnswers, history: history.slice(-HISTORY_LIMIT), facts, answers };
+  return { shopId, forms: true, language: action.language, text, images, documents, fileTexts, otherFiles, formAnswers, history: history.slice(-HISTORY_LIMIT), facts, answers };
 }
 
 /**
@@ -212,9 +238,10 @@ export async function sendChatAction(action) {
     return { ok: false, error: (data?.error || 'BotCraft could not reply. Please try again.') + detail };
   }
 
+  if (typeof data.premiumVoice === 'boolean') premiumVoiceKnown = data.premiumVoice;
   facts = { ...facts, ...data.facts };
   answers = data.resetAnswers ? {} : { ...answers, ...data.answers };
-  const sentFiles = payload.images.length + payload.otherFiles.length;
+  const sentFiles = payload.images.length + payload.otherFiles.length + payload.documents.length + payload.fileTexts.length;
   history.push(
     { role: 'owner', text: payload.text || `(sent ${sentFiles} file${sentFiles === 1 ? '' : 's'})` },
     { role: 'botcraft', text: data.reply },

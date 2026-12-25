@@ -6,10 +6,20 @@
 // (no key yet, offline, busy, or demo mode) the rule-based planner in
 // update-planner.js is used instead, and the screen says so.
 
-import { applyPlan, runUndo } from './plan-apply.js';
-import { describeOp, planLocally } from './update-planner.js';
+import { applyPlan, runUndo } from './plan-apply.js?v=9';
+import { describeOp, planLocally } from './update-planner.js?v=8';
+import { premiumRecordingSupported, startRecording } from './premium-voice.js?v=1';
 
-const EXAMPLES = ['Gold chain price 52000', 'Silver anklet out of stock', 'Add Silk saree 3500', 'Timings 10 am to 8 pm', 'Closed on Sunday'];
+const GENERAL_EXAMPLES = ['Timings 10 am to 8 pm', 'Closed on Sunday'];
+
+// Suggestions use the shop's own items, so an electronics shop never sees jewellery examples.
+function examplesFor(view) {
+  const names = ((view && view.products) || []).filter((item) => item.stock_status !== 'hidden').map((item) => item.name).filter(Boolean);
+  if (!names.length) return ['Add first item and price', ...GENERAL_EXAMPLES];
+  const pick = (index) => names[index % names.length];
+  const step = Math.max(1, Math.floor(names.length / 3));
+  return [`Sold 1 ${pick(0)}`, 'Today sales', `${pick(step)} out of stock`, `${pick(step)} price `, ...GENERAL_EXAMPLES];
+}
 const LANGS = [['te-IN', 'తెలుగు'], ['en-IN', 'English'], ['hi-IN', 'हिन्दी'], ['ta-IN', 'தமிழ்'], ['kn-IN', 'ಕನ್ನಡ']];
 const LANG_KEY = 'botcraft:ownerVoiceLang';
 
@@ -18,6 +28,27 @@ function el(tag, className, text) {
   if (className) node.className = className;
   if (text) node.textContent = text;
   return node;
+}
+
+// "Today sales?", "how much sale this week", "ఈరోజు సేల్స్": answered from the saved sales, no AI needed.
+const SALES_QUESTION = /^\s*(?:(?:what|how|show|tell|give|today'?s?|this|my|total|sales?|report|which|ఈరోజు|ఇవాళ)\b[^]*\b(?:sales?|sold|revenue|collection)\b|[^]*\b(?:sales? (?:report|today|total|summary)|today'?s? sales?|sales? (?:this|last) (?:week|month))\b[^]*|[^]*(?:సేల్స్|అమ్మకాలు|बिक्री)[^]*)\s*\??\s*$/i;
+const UPDATE_VERB = /\b(sold|sale)\s+\d|\bsold\s+(?:one|two|three|an?|the)\b/i;
+
+export function salesReport(sales, text = '') {
+  if (!sales) return 'Sales records are not available right now.';
+  const period = /\b(month|30)\b|నెల/i.test(text) ? 'month' : /\b(week|7)\b|వారం/i.test(text) ? 'week' : 'today';
+  const label = { today: 'Today', week: 'In the last 7 days', month: 'In the last 30 days' }[period];
+  const data = sales[period];
+  if (!data.sales) return `${label}: no sales recorded yet. Tell me what you sold, for example “Sold 2 iPhone 15”.`;
+  const money = (n) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
+  const lines = [`${label}: ${data.sales} sale${data.sales === 1 ? '' : 's'}, ${data.qty} item${data.qty === 1 ? '' : 's'}, total ${money(data.total)}.`];
+  if (period === 'today') {
+    for (const item of sales.todayItems.slice(0, 8)) lines.push(`• ${item.qty} × ${item.name} — ${money(item.total)}`);
+    const pay = Object.entries(sales.todayByPayment || {}).filter(([, a]) => a).map(([how, a]) => `${how === 'other' ? 'Not said' : how.toUpperCase()} ${money(a)}`);
+    if (pay.length) lines.push(`Paid by: ${pay.join(', ')}`);
+  }
+  if (data.unpriced) lines.push(`${data.unpriced} sale${data.unpriced === 1 ? ' has' : 's have'} no price, so ${data.unpriced === 1 ? 'it is' : 'they are'} counted as ₹0. Set the item price to fix future sales.`);
+  return lines.join('\n');
 }
 
 export function initUpdateChat({ getView, call, prepareImage, apiBase, shopId }) {
@@ -75,6 +106,7 @@ export function initUpdateChat({ getView, call, prepareImage, apiBase, shopId })
   // ---- Planning: AI helper first, rules as the fallback ----
   async function requestPlan(text, images) {
     const view = getView();
+    let creditNote = '';
     if (!window.BOTCRAFT_DEMO) {
       try {
         const response = await fetch(`${apiBase}/api/botcraft/owner`, {
@@ -82,11 +114,13 @@ export function initUpdateChat({ getView, call, prepareImage, apiBase, shopId })
           body: JSON.stringify({ shopId, action: 'plan_update', text, images }),
         });
         const data = await response.json();
-        if (response.ok && data.ok && data.plan) return { ...data.plan, source: 'ai' };
+        if (response.ok && data.ok && data.plan) return { ...data.plan, source: 'ai', credits: data.credits || null };
+        // No credits left: say so, then use the basic rules, which cost nothing.
+        if (response.status === 402 && data.code === 'no_credits') creditNote = data.error;
       } catch { /* fall through to the basic planner */ }
     }
     const plan = planLocally(text, { products: view.products || [], imageCount: images.length });
-    return { ...plan, source: 'basic' };
+    return { ...plan, source: 'basic', creditNote };
   }
 
   async function submit(textOverride) {
@@ -103,6 +137,7 @@ export function initUpdateChat({ getView, call, prepareImage, apiBase, shopId })
     attached = [];
     renderTray();
     dropPending();
+    if (!sent.length && SALES_QUESTION.test(text) && !UPDATE_VERB.test(text)) { bubble('bot', salesReport(getView().sales, text)); busy = false; sendButton.disabled = false; return; }
     const thinking = bubble('bot', 'Checking…');
     thinking.classList.add('uc-typing');
     const images = sent.map((item) => item.image);
@@ -132,7 +167,7 @@ export function initUpdateChat({ getView, call, prepareImage, apiBase, shopId })
     const lines = plan.ops.map((op) => describeOp(op, view.products || [], view.info || {}));
     const head = plan.source === 'basic' ? 'I will make these changes (basic mode — please check each line):' : 'I will make these changes:';
     if (!plan.ops.length) {
-      bubble('bot', plan.unclear || plan.summary || 'I could not find a change to make. Try: “Gold chain price 52000”.');
+      bubble('bot', [plan.unclear || plan.summary || 'I could not find a change to make. Try: “Gold chain price 52000”.', plan.creditNote, plan.credits?.used ? `🪙 The AI helper used ${plan.credits.used} credit${plan.credits.used === 1 ? '' : 's'} for this.` : ''].filter(Boolean).join('\n\n'));
       return;
     }
     const card = el('div', 'uc-msg uc-bot uc-plan');
@@ -145,6 +180,8 @@ export function initUpdateChat({ getView, call, prepareImage, apiBase, shopId })
     }
     card.append(list);
     if (plan.unclear) card.append(el('p', 'uc-note', plan.unclear));
+    if (plan.creditNote) card.append(el('p', 'uc-note', plan.creditNote));
+    if (plan.credits?.used) card.append(el('p', 'uc-note', `🪙 The AI helper used ${plan.credits.used} credit${plan.credits.used === 1 ? '' : 's'} for this. Changes that need no AI cost nothing.`));
     const actions = el('div', 'uc-actions');
     const confirm = el('button', 'btn uc-confirm', '✅ Confirm & update');
     confirm.type = 'button';
@@ -202,6 +239,7 @@ export function initUpdateChat({ getView, call, prepareImage, apiBase, shopId })
   }
 
   // ---- Voice: speak the change instead of typing it ----
+  const PHOTO_WORDS = /\b(photo|photos|picture|pictures|pic|pics|image|images)\b|ఫోటో|ఫొటో|చిత్రం|फोटो|तस्वीर/i;
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   let recognizer = null;
   const savedLang = (() => { try { return localStorage.getItem(LANG_KEY); } catch { return null; } })();
@@ -212,6 +250,55 @@ export function initUpdateChat({ getView, call, prepareImage, apiBase, shopId })
     return option;
   }));
   langSelect.addEventListener('change', () => { try { localStorage.setItem(LANG_KEY, langSelect.value); } catch {} });
+
+  // What the owner said (from either voice engine): send it, or wait for a photo first.
+  function handleHeard(heard) {
+    if (!heard.trim()) return;
+    // "this is the gold chain photo" with no photo yet: keep the words and ask for the photo, so they are sent together.
+    if (!attached.length && PHOTO_WORDS.test(heard)) {
+      input.value = heard;
+      bubble('bot', 'Now tap 📷 to add the photo, then press Check.');
+      return;
+    }
+    submit(heard);
+  }
+
+  // Premium voice (ElevenLabs on the server): record, then turn the recording into text.
+  // If the server cannot do it, the phone's own voice typing takes over.
+  let recording = null;
+  let premiumDown = false;
+  const usePremium = () => !premiumDown && premiumRecordingSupported() && Boolean(getView().premiumVoice);
+  function showListening(on, placeholder) {
+    micButton.classList.toggle('uc-listening', on);
+    micButton.setAttribute('aria-pressed', String(on));
+    input.placeholder = placeholder;
+  }
+  async function startPremium() {
+    window.speechSynthesis?.cancel();
+    try {
+      recording = await startRecording({ apiBase, shopId });
+    } catch {
+      bubble('bot', 'Please allow the microphone for this page, then tap the mic again.');
+      return;
+    }
+    showListening(true, 'Recording… tap the mic when you finish');
+    const started = recording;
+    started.ended.then(() => { if (recording === started) finishPremium(); });
+  }
+  async function finishPremium() {
+    const active = recording;
+    recording = null;
+    if (!active) return;
+    showListening(false, 'Turning your voice into text…');
+    const result = await active.stop();
+    showListening(false, 'Type or speak a change…');
+    if (result.error) {
+      bubble('bot', result.error);
+      if (result.fallback && Recognition) { premiumDown = true; bubble('bot', 'I will use your phone\'s voice typing now. Tap the mic and speak again.'); }
+      return;
+    }
+    handleHeard(result.text);
+  }
 
   function stopListening() {
     recognizer?.stop();
@@ -239,12 +326,17 @@ export function initUpdateChat({ getView, call, prepareImage, apiBase, shopId })
       micButton.classList.remove('uc-listening');
       micButton.setAttribute('aria-pressed', 'false');
       input.placeholder = 'Type or speak a change…';
-      if (heard.trim()) submit(heard);
+      handleHeard(heard);
     };
     try { recognizer.start(); } catch { micButton.classList.remove('uc-listening'); }
   }
-  if (Recognition) {
-    micButton.addEventListener('click', () => { if (recognizer) stopListening(); else startListening(); });
+  if (Recognition || premiumRecordingSupported()) {
+    micButton.addEventListener('click', () => {
+      if (recording) finishPremium();
+      else if (recognizer) stopListening();
+      else if (usePremium()) startPremium();
+      else startListening();
+    });
   } else {
     micButton.hidden = true;
     langSelect.hidden = true;
@@ -253,12 +345,21 @@ export function initUpdateChat({ getView, call, prepareImage, apiBase, shopId })
   // ---- Wiring ----
   form.addEventListener('submit', (event) => { event.preventDefault(); submit(); });
   input.addEventListener('keydown', (event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); submit(); } });
-  chips.replaceChildren(...EXAMPLES.map((example) => {
-    const chip = el('button', 'uc-chip', example);
-    chip.type = 'button';
-    chip.addEventListener('click', () => { input.value = example; input.focus(); });
-    return chip;
-  }));
+  let chipKey = '';
+  const renderChips = () => {
+    const examples = examplesFor(getView());
+    const key = examples.join('|');
+    if (key === chipKey) return;
+    chipKey = key;
+    chips.replaceChildren(...examples.map((example) => {
+      const chip = el('button', 'uc-chip', example.trim());
+      chip.type = 'button';
+      chip.addEventListener('click', () => { input.value = example; input.focus(); });
+      return chip;
+    }));
+  };
+  renderChips();
+  document.addEventListener('botcraft:view', renderChips);
   bubble('bot', 'Tell me what changed in your shop — type it, speak it, or send a photo. I will show you the changes first, and nothing is saved until you confirm.');
   return { submit };
 }

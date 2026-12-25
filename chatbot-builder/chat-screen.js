@@ -1,12 +1,14 @@
-import { createBot, currentBotId, enableFeature, getOwnerView, loadOwnerView, loadSavedConversation, myBots, openBot, ownerCall, ownerViewLoaded, prepareImages, prepareQuestionBank, rememberBotName, requestUpdatePlan, sendChatAction } from './chatApi.js?v=20261031c';
-import { applyPlan, runUndo } from './plan-apply.js?v=1';
-import { describeOp, planLocally } from './update-planner.js?v=1';
+import { apiBase, createBot, currentBotId, deleteCurrentBot, premiumVoiceOn, enableFeature, getOwnerView, loadOwnerView, loadSavedConversation, myBots, openBot, ownerCall, ownerViewLoaded, prepareImages, prepareQuestionBank, rememberBotName, requestUpdatePlan, sendChatAction } from './chatApi.js?v=20261123a';
+import { premiumRecordingSupported, startRecording } from './premium-voice.js?v=1';
+import { applyPlan, runUndo } from './plan-apply.js?v=9';
+import { describeOp, planLocally } from './update-planner.js?v=8';
 import {
+  AttachmentTray,
   ImageLightbox,
   InputBar,
   MessageList,
   ProgressHeader,
-} from './components.js?v=20261031c';
+} from './components.js?v=20261123e';
 
 const app = document.querySelector('#botcraftApp');
 const headerHost = document.querySelector('#progressHeader');
@@ -93,7 +95,19 @@ function render({ forceBottom = false } = {}) {
   headerHost.replaceChildren(ProgressHeader({ answered: state.answered, total: state.total, language: state.language, bots: myBots(), currentBot: currentBotId() }));
   const list = MessageList(state.messages, state.pendingCount > 0);
   messageHost.replaceChildren(list);
+  // The message box is rebuilt here, so keep what the owner has typed (text, cursor and focus).
+  const draftBox = inputHost.querySelector('#messageInput');
+  const draft = draftBox ? { value: draftBox.value, start: draftBox.selectionStart, end: draftBox.selectionEnd, focused: document.activeElement === draftBox } : null;
   inputHost.replaceChildren(InputBar(state.stagedAttachments, state.inputError, state.micActive));
+  if (draft?.value) {
+    const box = inputHost.querySelector('#messageInput');
+    if (box) {
+      box.value = draft.value;
+      autosizeTextarea(box);
+      try { box.setSelectionRange(draft.start, draft.end); } catch {}
+      if (draft.focused) box.focus({ preventScroll: true });
+    }
+  }
   applyTheme();
   syncComposerControls();
   updateScrollButton();
@@ -159,6 +173,19 @@ function validateFile(file) {
   return '';
 }
 
+// Updates only the attachment tray and the error line. The message box itself is not rebuilt,
+// so what the owner typed stays, and Ctrl+Z keeps working.
+function refreshAttachments() {
+  const dock = inputHost.querySelector('.input-dock');
+  const tray = dock?.querySelector('.attachment-tray');
+  const errorBox = dock?.querySelector('#composerError');
+  if (!tray || !errorBox) { render(); return; }
+  tray.replaceWith(AttachmentTray(state.stagedAttachments));
+  errorBox.textContent = state.inputError;
+  errorBox.hidden = !state.inputError;
+  syncComposerControls();
+}
+
 function addFiles(fileList) {
   const files = Array.from(fileList ?? []);
   if (!files.length) return;
@@ -182,7 +209,7 @@ function addFiles(fileList) {
     state.stagedAttachments.push(attachment);
   }
   state.inputError = errors.join(' ');
-  render();
+  refreshAttachments();
   if (errors.length) announce(errors.join(' '));
   else if (files.length) announce(`${files.length} file${files.length === 1 ? '' : 's'} ready to attach.`);
   const textarea = inputHost.querySelector('#messageInput');
@@ -195,7 +222,7 @@ function removeStagedAttachment(id) {
   const [removed] = state.stagedAttachments.splice(index, 1);
   URL.revokeObjectURL(removed.url);
   state.inputError = '';
-  render();
+  refreshAttachments();
   const textarea = inputHost.querySelector('#messageInput');
   textarea?.focus({ preventScroll: true });
 }
@@ -228,6 +255,9 @@ async function handleSend({ text = '', option = null, attachments = null, retryM
     state.messages.push(userMessage);
     state.stagedAttachments = [];
     state.inputError = '';
+    // The text was sent: empty the message box (a new draft the owner types stays untouched).
+    const sentBox = inputHost.querySelector('#messageInput');
+    if (sentBox && cleanText && sentBox.value.trim() === cleanText) sentBox.value = '';
     const actionType = option ? 'quick-option' : (outgoingAttachments.length && !cleanText ? 'attachment' : 'message');
     render({ forceBottom: true });
     // Once the bot is ready, "Gold chain price 52000" is an update: show it for Confirm instead of chatting.
@@ -376,6 +406,17 @@ async function prepareBankForShop(typeName) {
 
 // Another shop's bot: a fresh setup. This bot stays saved and can be opened
 // again from "My bots".
+async function deleteThisBot() {
+  if (!window.confirm('Delete this bot and start over?\n\nThis deletes its chat, answers, items, photos and web page for good. Its QR code and link will stop working. This cannot be undone.')) return;
+  try {
+    showToast('Deleting…');
+    await deleteCurrentBot();
+    window.location.reload();
+  } catch (error) {
+    showToast(error.message || 'Could not delete the bot. Please try again.');
+  }
+}
+
 function startNewBot() {
   if (!window.confirm('Create a new bot for another shop or business? This bot stays saved — open it again any time from "My bots".')) return;
   createBot();
@@ -387,7 +428,8 @@ function showBotReady(bot) {
   const existing = state.messages.find((message) => message.botCard);
   // Keep the card's name and Wi-Fi current (the owner may add Wi-Fi later).
   if (existing) { existing.botCard.name = bot.name || existing.botCard.name; existing.botCard.botName = bot.botName || existing.botCard.botName; existing.botCard.wifi = bot.wifi || null; existing.botCard.openQuestions = bot.openQuestions || 0; existing.botCard.features = bot.features || existing.botCard.features; return; }
-  const url = new URL(`../salesbot/?s=${encodeURIComponent(bot.publicId)}`, window.location.href).href;
+  // Once the owner has published the page, the QR poster points to its own address.
+  const url = getOwnerView().page?.url || new URL(`../salesbot/?s=${encodeURIComponent(bot.publicId)}`, window.location.href).href;
   state.messages.push({
     id: makeId('message'), role: 'assistant', time: new Date(),
     text: `Your shop assistant${bot.botName ? ` "${bot.botName}"` : ''} is ready! 🎉 Open the link to try it like a customer. Print the QR poster and keep it in your shop — customers scan it to chat. Add photos and items in "Manage my bot", and keep answering questions to make it smarter.`,
@@ -613,10 +655,121 @@ function fallbackCopy(text, onCopied) {
   helper.remove();
 }
 
-function setMicState() {
-  state.micActive = !state.micActive;
+// Voice answers: the phone turns speech into text and puts it in the message
+// box, so the owner can read and fix it before sending. No audio is stored.
+const SPEECH_LANGS = {
+  English: 'en-IN', Telugu: 'te-IN', Hindi: 'hi-IN', Tamil: 'ta-IN', Kannada: 'kn-IN', Malayalam: 'ml-IN',
+  Marathi: 'mr-IN', Bengali: 'bn-IN', Gujarati: 'gu-IN', Odia: 'or-IN', Punjabi: 'pa-IN', Urdu: 'ur-IN',
+};
+let recognizer = null;
+let spokenBefore = '';
+
+function stopListening() {
+  const active = recognizer;
+  recognizer = null;
+  try { active?.stop(); } catch {}
+  state.micActive = false;
+}
+
+// Premium voice (ElevenLabs on the server): record, then turn the recording into text.
+// If the server cannot do it, the phone's own voice typing takes over.
+let recording = null;
+let premiumDown = false;
+const usePremium = () => !premiumDown && premiumRecordingSupported() && premiumVoiceOn();
+
+function putSpokenText(text) {
+  const box = inputHost.querySelector('#messageInput');
+  if (!box || !text) return;
+  box.value = `${box.value ? `${box.value.trim()} ` : ''}${text}`;
+  autosizeTextarea(box);
+  syncComposerControls();
+  box.focus({ preventScroll: true });
+}
+
+async function startPremiumRecording() {
+  try {
+    recording = await startRecording({ apiBase: apiBase(), shopId: currentBotId() });
+  } catch {
+    showToast('Please allow the microphone for this page, then tap the mic again.');
+    return;
+  }
+  state.micActive = true;
   render();
-  showToast(state.micActive ? 'Demo recording state is on. Real voice recording is not connected yet.' : 'Demo recording state stopped. No audio was recorded.');
+  const started = recording;
+  started.ended.then(() => { if (recording === started) finishPremiumRecording(); });
+}
+
+async function finishPremiumRecording() {
+  const active = recording;
+  recording = null;
+  if (!active) return;
+  state.micActive = false;
+  const typed = inputHost.querySelector('#messageInput')?.value || '';
+  render();
+  const typedBox = inputHost.querySelector('#messageInput');
+  if (typedBox && typed) { typedBox.value = typed; syncComposerControls(); }
+  showToast('Turning your voice into text…');
+  const result = await active.stop();
+  if (result.error) {
+    showToast(result.error);
+    if (result.fallback && (window.SpeechRecognition || window.webkitSpeechRecognition)) premiumDown = true;
+    return;
+  }
+  if (!result.text) { showToast('I did not hear anything. Tap the mic and try again.'); return; }
+  putSpokenText(result.text);
+}
+
+function setMicState() {
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (recording) { finishPremiumRecording(); return; }
+  if (!recognizer && usePremium()) { startPremiumRecording(); return; }
+  if (!Recognition) { showToast('Voice typing is not supported in this browser. Please type your answer.'); return; }
+  if (recognizer) {
+    stopListening();
+    const kept = inputHost.querySelector('#messageInput')?.value || '';
+    render();
+    const box = inputHost.querySelector('#messageInput');
+    if (box && kept) { box.value = kept; syncComposerControls(); }
+    return;
+  }
+  const textarea = inputHost.querySelector('#messageInput');
+  spokenBefore = textarea?.value ? `${textarea.value.trim()} ` : '';
+  const active = new Recognition();
+  recognizer = active;
+  // "Auto language" listens in Telugu, the main language of our shop owners.
+  active.lang = SPEECH_LANGS[state.language] || 'te-IN';
+  active.interimResults = true;
+  active.continuous = false;
+  active.onresult = (event) => {
+    const heard = Array.from(event.results).map((result) => result[0].transcript).join('');
+    const box = inputHost.querySelector('#messageInput');
+    if (!box) return;
+    box.value = spokenBefore + heard;
+    autosizeTextarea(box);
+    syncComposerControls();
+  };
+  active.onerror = (event) => {
+    if (event.error === 'not-allowed' || event.error === 'service-not-allowed') showToast('Please allow the microphone for this page, then tap the mic again.');
+    else if (event.error === 'no-speech') showToast('I did not hear anything. Tap the mic and try again.');
+  };
+  active.onend = () => {
+    if (recognizer !== active) return;
+    recognizer = null;
+    state.micActive = false;
+    // render() builds a new message box: keep what was spoken and typed.
+    const kept = inputHost.querySelector('#messageInput')?.value || '';
+    render();
+    const box = inputHost.querySelector('#messageInput');
+    if (box) { box.value = kept; autosizeTextarea(box); syncComposerControls(); box.focus({ preventScroll: true }); }
+  };
+  try {
+    active.start();
+    state.micActive = true;
+    render();
+    // render() rebuilds the box; keep what was typed.
+    const box = inputHost.querySelector('#messageInput');
+    if (box && spokenBefore) { box.value = spokenBefore; syncComposerControls(); }
+  } catch { recognizer = null; state.micActive = false; render(); }
 }
 
 app.addEventListener('click', (event) => {
@@ -651,6 +804,14 @@ app.addEventListener('click', (event) => {
   if (action === 'open-picker') { openPicker(button.dataset.picker); return; }
   if (action === 'remove-attachment') { removeStagedAttachment(button.dataset.attachmentId); return; }
   if (action === 'quick-option') {
+    // "Finish for now" while questions are open: customers get no answers about those topics, so check first.
+    if (button.dataset.value === 'Finish for now') {
+      const left = Math.max(0, (state.total || 0) - (state.answered || 0));
+      if (left > 0 && !window.confirm(`You have answered ${state.answered} of ${state.total} important questions.\n\nYour assistant can only answer customers about the topics you have answered. For the other ${left}, it will say it is not sure and send customers to the counter.\n\nFinish anyway? (Choose Cancel to keep answering.)`)) {
+        handleSend({ text: 'Please continue with the remaining questions.' });
+        return;
+      }
+    }
     const option = markOptionUsed(button.dataset.optionId) ?? { id: button.dataset.optionId, value: button.dataset.value, label: button.textContent };
     handleSend({ text: button.dataset.value, option });
     return;
@@ -721,6 +882,7 @@ app.addEventListener('change', (event) => {
   if (event.target.matches('.bot-select')) {
     const choice = event.target.value;
     if (choice === '__new') { event.target.value = currentBotId(); startNewBot(); }
+    else if (choice === '__delete') { event.target.value = currentBotId(); deleteThisBot(); }
     else if (choice !== currentBotId()) openBot(choice);
     return;
   }
@@ -739,6 +901,8 @@ app.addEventListener('change', (event) => {
 inputHost.addEventListener('submit', (event) => {
   if (event.target.id !== 'composerForm') return;
   event.preventDefault();
+  if (recognizer) stopListening();
+  if (recording) { recording.cancel(); recording = null; state.micActive = false; }
   handleSend({ text: inputHost.querySelector('#messageInput')?.value ?? '' });
 });
 

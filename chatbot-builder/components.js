@@ -119,6 +119,9 @@ export function ProgressHeader({ answered = 0, total = 0, language = 'auto', bot
   const add = makeElement('option', '', '➕ Create new bot');
   add.value = '__new';
   botSelect.append(add);
+  const remove = makeElement('option', '', '🗑 Delete this bot and start over…');
+  remove.value = '__delete';
+  botSelect.append(remove);
   const theme = iconButton('moon', 'Switch to dark mode', 'theme-toggle', 'theme-toggle');
   tools.append(botSelect, select, theme);
   header.append(identity, progress, tools);
@@ -269,8 +272,11 @@ export function BotReadyCard(message) {
   poster.type = 'button';
   poster.dataset.action = 'download-poster';
   poster.dataset.messageId = message.id;
-  const manage = makeElement('a', 'quick-chip bot-ready-manage', 'Manage my bot (photos, items)');
-  manage.href = './owner.html';
+  const manage = makeElement('a', 'quick-chip bot-ready-manage', 'Owner page: manage my bot');
+  manage.title = 'Your owner page: items, prices, photos and answers. Only you can open it, from this browser.';
+  // The owner page opens as a full page on the SiteCraft site (with the site menu), not inside the chat box.
+  manage.href = '../ai-chatbot-owner.html';
+  manage.target = '_top';
   const another = makeElement('button', 'quick-chip', '➕ Create another bot');
   another.type = 'button';
   another.dataset.action = 'new-bot';
@@ -312,7 +318,7 @@ function BotExtras(message) {
 }
 
 const UPDATE_STEPS = [
-  'Tap "Manage my bot (photos, items)". This is your owner page — only you can open it, from this browser.',
+  'Tap "Owner page: manage my bot". This is your owner page — only you can open it, from this browser.',
   'New item: Items → "+ Add item" → name, price, details and a photo → "Save item".',
   'Price changed: find the item → "Edit" → change the price → "Save item".',
   'Item finished: "Mark out of stock". When it is back, "Mark in stock".',
@@ -328,7 +334,8 @@ export function OwnerHelp(openQuestions = 0) {
   help.append(makeElement('p', 'owner-help-text', 'Update your bot any time from "Manage my bot". Every change shows in your customer bot right away.'));
   if (openQuestions > 0) {
     const alert = makeElement('a', 'owner-help-alert', `🔔 ${openQuestions} customer question${openQuestions === 1 ? '' : 's'} or request${openQuestions === 1 ? '' : 's'} waiting — open Manage my bot`);
-    alert.href = './owner.html#questions';
+    alert.href = '../ai-chatbot-owner.html#questions';
+    alert.target = '_top';
     help.append(alert);
   }
   const steps = makeElement('details', 'owner-help-steps');
@@ -566,11 +573,15 @@ export function InputBar(attachments = [], error = '', micActive = false) {
   textarea.setAttribute('aria-label', 'Write your answer');
   textarea.setAttribute('aria-describedby', 'composerHint composerError');
   textareaWrap.append(textarea);
-  // Voice input is a later phase, so no mic button yet.
+  // The phone turns speech into text (browsers without it get no mic button).
+  const speechSupported = Boolean(window.SpeechRecognition || window.webkitSpeechRecognition || (navigator.mediaDevices?.getUserMedia && window.MediaRecorder));
+  const mic = iconButton('mic', micActive ? 'Stop listening' : 'Speak your answer', `mic-button${micActive ? ' mic-active' : ''}`, 'toggle-mic');
+  mic.setAttribute('aria-pressed', String(micActive));
+  mic.hidden = !speechSupported;
   const send = iconButton('send', 'Send message', 'send-button', 'send-message');
   send.type = 'submit';
   send.disabled = true;
-  row.append(attach, textareaWrap, send);
+  row.append(attach, textareaWrap, mic, send);
   form.append(row);
   dock.append(form);
   const hint = makeElement('div', 'composer-hint', 'Enter to send · Shift + Enter for a new line');

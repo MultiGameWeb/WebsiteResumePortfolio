@@ -13,9 +13,10 @@
 
   // Shown before the config loads, and if it cannot load.
   const FALLBACK = {
+    multipliers: { flash: 1.5, lite: 1, sarvam: 1 },
     enabled: false, textTools: false, freeWords: 300, maxWordsPerGeneration: 800, payments: false,
     styles: [
-      { id: 'normal', label: 'Normal' }, { id: 'narration', label: 'Narration' }, { id: 'news', label: 'News' },
+      { id: 'auto', label: '✨ Auto', note: 'AI picks the style' }, { id: 'normal', label: 'Normal' }, { id: 'narration', label: 'Narration' }, { id: 'news', label: 'News' },
       { id: 'conversational', label: 'Conversational', acting: true }, { id: 'emotional', label: 'Emotional', acting: true },
       { id: 'comedy', label: 'Comedy', acting: true }, { id: 'motivational', label: 'Motivational', acting: true },
       { id: 'whisper', label: 'Whisper', acting: true },
@@ -34,14 +35,30 @@
   const PART_WORDS = 750;
   const AUTO_RETRIES = 3;
 
-  // Same rule as the server: each word once, and 8 letters count as at least one word.
+  // Same rule as the server: each word once, 8 letters count as at least one word, and every 2 characters of
+  // Chinese, Japanese, Korean or Thai (written without spaces) count as a word.
+  const CJK_THAI = /[\u0e00-\u0e7f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff]/gu;
   function billableWords(text) {
     const t = String(text || '').trim();
     if (!t) return 0;
-    const words = t.split(/\s+/).filter(Boolean).length;
-    const letters = t.replace(/\s+/g, '').length;
-    return Math.max(words, Math.ceil(letters / 8));
+    const cjk = (t.match(CJK_THAI) || []).length;
+    const rest = t.replace(CJK_THAI, ' ');
+    const words = rest.split(/\s+/).filter(Boolean).length;
+    const letters = rest.replace(/\s+/g, '').length;
+    return Math.max(words, Math.ceil(letters / 8)) + Math.ceil(cjk / 2);
   }
+
+  // Words charged: the stronger voice engine (acting styles, accents, ages) uses more words per word, plain styles
+  // in Indian languages (Sarvam) use 1. The server decides; this estimate follows the same rule.
+  function rateFor(text, style, age, dialect) {
+    const m = state.config.multipliers || { flash: 1.5, lite: 1 };
+    const acting = Boolean(state.config.styles.find((item) => item.id === style)?.acting);
+    if (acting || (age && age !== 'adult') || (dialect && dialect !== 'none')) return m.flash;
+    const indic = (String(text).match(/[\u0900-\u0d7f]/g) || []).length;
+    const latin = (String(text).match(/[A-Za-z]/g) || []).length;
+    return indic > latin ? 1 : m.lite;
+  }
+  const chargedWords = (text, style, age, dialect) => Math.ceil(billableWords(text) * rateFor(text, style, age, dialect));
 
   async function post(action, body) {
     const response = await fetch(API + action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
@@ -159,7 +176,7 @@
 
   function updateCount() {
     const text = $('#script').value;
-    const words = billableWords(text);
+    const words = chargedWords(text, selected('style'), selected('age'), $('#dialect').value);
     const parts = words ? splitParts(text).length : 0;
     const info = $('#wordInfo');
     info.textContent = !words ? '0 words' : parts > 1 ? `${fmt(words)} words · ${parts} parts (~5–6 min each)` : `${fmt(words)} word${words === 1 ? '' : 's'}`;
@@ -176,6 +193,10 @@
     renderDialects();
     renderPacks();
     $('#textTools').hidden = !c.textTools;
+    const m = c.multipliers || { flash: 1.5, lite: 1 };
+    const hint = $('#rateHint');
+    hint.hidden = m.flash <= 1 && m.lite <= 1;
+    hint.textContent = `Words used: acting styles (Emotional, Horror, Comedy…), accents and Child, Teen, Young or Senior voices need the stronger voice engine, so each word counts as ${m.flash} words. Plain styles in Indian languages count 1 word per word${m.lite > 1 ? `; plain styles in other languages count ${m.lite}` : ''}. The button shows the exact number before you make the voice.`;
     const banner = $('#offBanner');
     banner.hidden = c.enabled;
     banner.textContent = c.enabled ? '' : 'Text to Voice is opening very soon. You can try the page now; making voices will switch on shortly.';
@@ -243,7 +264,7 @@
   async function saveJob(job) {
     try {
       await idbSet('job', {
-        savedAt: Date.now(), fullText: job.fullText, base: job.base, style: job.style, voice: job.voice, dialect: job.dialect,
+        savedAt: Date.now(), fullText: job.fullText, base: job.base, style: job.style, voice: job.voice, age: job.age, intensity: job.intensity, dialect: job.dialect,
         parts: job.parts.map((p) => ({ text: p.text, words: p.words, fileName: p.fileName, done: p.done, blob: p.blob || null })),
       });
     } catch { /* private mode or storage full: the job still works, it just is not kept */ }
@@ -270,6 +291,10 @@
     if (styleInput) styleInput.checked = true;
     const voiceInput = document.querySelector(`input[name="voice"][value="${job.voice}"]`);
     if (voiceInput) voiceInput.checked = true;
+    const ageInput = document.querySelector(`input[name="age"][value="${job.age || 'adult'}"]`);
+    if (ageInput) ageInput.checked = true;
+    const intensityInput = document.querySelector(`input[name="intensity"][value="${selected('intensity') || 'natural'}"]`);
+    if (intensityInput) intensityInput.checked = true;
     if (job.dialect) $('#dialect').value = job.dialect;
     buildRows(job);
     job.parts.forEach((p, i) => { if (p.done) showPartReady(job, i, p.blob); });
@@ -362,7 +387,7 @@
     try {
       response = await fetch(API + 'generate', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: state.token, text: part.text, style: job.style, voice: job.voice, dialect: job.dialect }),
+        body: JSON.stringify({ token: state.token, text: part.text, style: job.style, voice: job.voice, age: job.age, intensity: job.intensity, dialect: job.dialect }),
       });
     } catch {
       throw Object.assign(new Error('Could not reach the server.'), { code: 'NETWORK' });
@@ -378,6 +403,7 @@
     part.done = true;
     showPartReady(job, index, blob);
     setWords(response.headers.get('X-Words-Left'));
+    part.words = Number(response.headers.get('X-Words-Used')) || part.words;
     await saveJob(job);
   }
 
@@ -465,10 +491,11 @@
     const text = $('#script').value.trim();
     if (!text) { status('Please type or paste some text first.', 'error'); return; }
     const texts = splitParts(text);
-    const total = texts.reduce((sum, t) => sum + billableWords(t), 0);
+    const cost = (t, style = selected('style')) => chargedWords(t, style, selected('age'), $('#dialect').value);
+    const total = texts.reduce((sum, t) => sum + cost(t), 0);
     if (state.words !== null && total > state.words) {
       let fitCount = 0;
-      texts.reduce((sum, t) => { sum += billableWords(t); if (sum <= state.words) fitCount += 1; return sum; }, 0);
+      texts.reduce((sum, t) => { sum += cost(t); if (sum <= state.words) fitCount += 1; return sum; }, 0);
       const fit = texts.length > 1 && fitCount ? ` (enough for ${fitCount} part${fitCount === 1 ? '' : 's'})` : '';
       status(`This needs ${fmt(total)} words but you have ${fmt(state.words)}${fit}. Buy a pack below to continue.`, 'error');
       $('#packs').scrollIntoView({ behavior: 'smooth' });
@@ -477,10 +504,27 @@
     state.urls.forEach((u) => URL.revokeObjectURL(u));
     state.urls = [];
     const base = fileBase();
+    // Auto: the AI reads the text once and picks the style (and how strongly to act it) for every part.
+    let style = selected('style');
+    let intensity = selected('intensity') || 'natural';
+    if (style === 'auto') {
+      status('Reading your text to choose the best style…');
+      try {
+        const chosen = await post('auto', { token: state.token, text: text.slice(0, 2000) });
+        if (!chosen.ok || !chosen.style) throw new Error(chosen.error || 'no style');
+        style = chosen.style;
+        intensity = chosen.intensity || 'natural';
+        const label = state.config.styles.find((item) => item.id === style)?.label || style;
+        status(`Auto chose: ${label}${chosen.reason ? ` (${chosen.reason})` : ''}. Making your voice…`);
+      } catch {
+        style = text.length > 400 ? 'narration' : 'normal';
+        status('Could not read the text, so a plain style was used. Making your voice…');
+      }
+    }
     const job = {
       fullText: text, base,
-      style: selected('style'), voice: selected('voice'), dialect: $('#dialect').value,
-      parts: texts.map((t, i) => ({ text: t, words: billableWords(t), done: false, fileName: texts.length > 1 ? `${base}-${i + 1}.wav` : `${base}.wav` })),
+      style, voice: selected('voice'), age: selected('age'), intensity, dialect: $('#dialect').value,
+      parts: texts.map((t, i) => ({ text: t, words: cost(t, style), done: false, fileName: texts.length > 1 ? `${base}-${i + 1}.wav` : `${base}.wav` })),
       rows: [],
     };
     buildRows(job);
@@ -686,6 +730,7 @@
 
   $('#script').addEventListener('input', updateCount);
   $('#generateBtn').addEventListener('click', generate);
+  for (const selector of ['#styles', '#ages', '#dialect']) $(selector).addEventListener('change', updateCount);
   $('#stopBtn').addEventListener('click', () => { state.stop = true; status('Stopping after this part…'); });
   $('#continueBtn').addEventListener('click', () => { if (state.job && !state.running) { state.job.parts.forEach((p) => { p.retries = 0; }); runJob(state.job); } });
   $('#downloadAll').addEventListener('click', downloadAll);

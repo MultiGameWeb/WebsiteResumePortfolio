@@ -1,6 +1,11 @@
 <!doctype html>
 <html lang="en">
 <head>
+  <script>
+    // The owner page is shown inside the SiteCraft page (with the site menu). Opened on its own (a bookmark,
+    // a notification), go there; the query and #hash (for example #questions) come along.
+    (function () { try { var p = new URLSearchParams(location.search); if (window.top === window && !p.has('embed')) location.replace('../ai-chatbot-owner.html' + location.search + location.hash); } catch (e) {} })();
+  </script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Manage my bot · BotCraft</title>
@@ -9,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Telugu:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;500;600&display=swap" rel="stylesheet">
   <!-- Bump ?v= on every change to these files, so browsers never mix cached old and new files. -->
-  <link rel="stylesheet" href="./owner.css?v=4">
+  <link rel="stylesheet" href="./owner.css?v=11">
 </head>
 <body>
   <script src="./demo-api.js"></script>
@@ -20,15 +25,19 @@
         <p class="muted" id="shopName"></p>
       </div>
       <nav class="header-links">
-        <a href="./index.html" class="pill">← Setup chat</a>
+        <a href="../ai-chatbot-software.html" target="_top" class="pill">← Setup chat</a>
         <a id="openBot" class="pill pill-dark" target="_blank" rel="noopener" hidden>Open my bot</a>
       </nav>
     </header>
     <p class="status" id="status" role="status" hidden></p>
-    <main id="sections" hidden>
+    <nav class="owner-tabs" id="ownerTabs" role="tablist" aria-label="Owner pages" hidden>
+      <button type="button" role="tab" data-tab="home" aria-selected="true">🏠 My bot</button>
+      <button type="button" role="tab" data-tab="sales" aria-selected="false">🧾 Sales</button>
+    </nav>
+    <main id="sections" data-tab="home" hidden>
       <section class="card update-chat" id="updateChat">
         <h2>💬 Update with chat</h2>
-        <p class="muted">Type, speak or send a photo — for example “Gold chain price 52000” or “Silver anklet out of stock”. You always see the changes first and confirm.</p>
+        <p class="muted">Type, speak or send a photo — for example “&lt;item name&gt; price 52000” or “&lt;item name&gt; out of stock”. You always see the changes first and confirm.</p>
         <div class="uc-log" aria-live="polite"></div>
         <div class="uc-chips" aria-label="Examples"></div>
         <div class="uc-tray" hidden></div>
@@ -41,10 +50,41 @@
         </form>
       </section>
 
+      <section class="card" id="salesCard">
+        <h2>🧾 Sales today</h2>
+        <div class="sales-total"></div>
+        <p class="muted sales-note">Tell the chat above what you sold, for example “Sold 2 iPhone 15”. Only sales you record are counted.</p>
+        <button class="btn btn-light" type="button" id="openSalesTab">See all sales details →</button>
+      </section>
+
+      <section class="card" id="salesTab" aria-label="Sales details">
+        <h2>🧾 Sales details</h2>
+        <p class="muted">Only sales you tell the chat are counted (for example “Sold 2 iPhone 15”). Remove a wrong entry in the list below.</p>
+        <div class="range-row" id="rangeRow"></div>
+        <div class="range-custom" id="rangeCustom" hidden>
+          <label>From <input type="date" id="rangeFrom"></label>
+          <label>To <input type="date" id="rangeTo"></label>
+          <button class="btn btn-light" type="button" id="rangeApply">Show</button>
+        </div>
+        <div class="report-totals" id="reportTotals"></div>
+        <h3>Day by day</h3>
+        <div class="day-chart" id="dayChart" role="img" aria-label="Sales amount for each day"></div>
+        <h3>Items sold</h3>
+        <table class="report-table"><thead><tr><th>Item</th><th>Qty</th><th>Amount</th></tr></thead><tbody id="reportItems"></tbody></table>
+        <h3>How customers paid</h3>
+        <div class="pay-split" id="paySplit"></div>
+        <h3>Running low <span class="muted">(items you count)</span></h3>
+        <ul class="low-list" id="lowList"></ul>
+        <h3>All sales in this period</h3>
+        <ul class="sales-list" id="reportRows"></ul>
+        <button class="btn" type="button" id="downloadCsv">⬇ Download Excel (CSV)</button>
+      </section>
+
       <section class="card" id="infoCard">
         <h2>Shop information</h2>
         <p class="muted">Shown on your customer page and used by the assistant. You can also change these from the chat above.</p>
         <form class="info-form" id="infoForm">
+          <label class="wide">Shop name <input name="shop_name" maxlength="80" placeholder="Your shop name"></label>
           <label>Timings <input name="timings" maxlength="120" placeholder="10:00 AM – 8:30 PM"></label>
           <label>Weekly holiday <input name="weekly_holiday" maxlength="60" placeholder="Sunday"></label>
           <label>Address <input name="address" maxlength="200" placeholder="Shop number, street, landmark, city"></label>
@@ -57,6 +97,63 @@
         </form>
       </section>
 
+      <dialog class="studio-dialog" id="studioDialog" aria-labelledby="studioTitle">
+        <h2 id="studioTitle">✨ Clean studio photo</h2>
+        <p class="muted" id="studioStatus">Cleaning your photo… this takes about 15 seconds.</p>
+        <div class="studio-compare" id="studioCompare" hidden>
+          <figure><img id="studioBefore" alt="Your photo"><figcaption>Your photo</figcaption></figure>
+          <figure><img id="studioAfter" alt="Clean studio photo"><figcaption>Clean photo</figcaption></figure>
+        </div>
+        <p class="muted" id="studioNote" hidden>Check that the item looks exactly like yours. If anything looks wrong, keep your own photo.</p>
+        <div class="studio-actions">
+          <button class="btn" type="button" id="studioUse" hidden>Use clean photo</button>
+          <button class="btn btn-light" type="button" id="studioRetry" hidden>Try again</button>
+          <button class="btn btn-light" type="button" id="studioClose">Keep my photo</button>
+        </div>
+      </dialog>
+
+      <section class="card" id="replies">
+        <h2>AI replies <span class="count-badge" id="repliesLow" hidden>Low</span></h2>
+        <p class="muted">Each answer your assistant gives a customer uses one AI reply. When they run out, customers still get basic answers (items, prices, timings), but not the full AI assistant.</p>
+        <div id="repliesInfo"></div>
+        <h3 class="pack-title">What uses your credits</h3>
+        <ul class="use-list" id="creditUses"></ul>
+        <h3 class="pack-title">Recharge packs</h3>
+        <ul class="pack-list" id="packList"></ul>
+        <p class="muted" id="repliesNote"></p>
+      </section>
+
+      <section class="card" id="planCard" hidden>
+        <h2 id="planTitle">Your plan</h2>
+        <p class="muted" id="planInfo"></p>
+        <ul class="pack-list" id="planList"></ul>
+        <p class="status-line" id="payStatus" role="status"></p>
+        <button class="btn btn-light" type="button" id="payRecover" hidden>I already paid</button>
+        <p class="muted">Payment is handled by Razorpay (UPI, debit card, netbanking). <a href="../terms.html" target="_blank" rel="noopener">Terms</a> · <a href="../refund-policy.html" target="_blank" rel="noopener">Refund policy</a></p>
+      </section>
+
+      <section class="card" id="pageCard">
+        <h2>Your web page</h2>
+        <p class="muted">Put your customer page on its own web address, hosted for you for one year. Share the link on WhatsApp or Instagram, or print it in your QR poster. Items, photos and answers always show the latest changes; you only publish once.</p>
+        <div id="pageInfo" class="muted"></div>
+        <form class="info-form" id="pageForm">
+          <label id="pageSlugLabel">Address (optional) <input name="slug" maxlength="40" placeholder="your-shop-name" autocomplete="off"></label>
+          <div><button class="btn" type="submit" id="pageButton">Publish my page</button> <button class="btn btn-light" type="button" id="pageCopy" hidden>Copy link</button></div>
+        </form>
+      </section>
+
+      <section class="card" id="sectionsCard">
+        <h2>Customer page sections</h2>
+        <p class="muted">Hide a section to stop customers seeing it. Nothing is deleted, and you can show it again any time. You can also say it in "Update with chat".</p>
+        <div class="section-toggles" id="sectionToggles"></div>
+      </section>
+
+      <section class="card" id="deleteCard">
+        <h2>Delete this bot</h2>
+        <p class="muted">Deletes everything about this bot for good: the setup chat, answers, items, photos, your web page and its QR link. Use it to start again from the first question. This cannot be undone.</p>
+        <div><button class="btn btn-danger" type="button" id="deleteBot">Delete this bot and start over</button></div>
+      </section>
+
       <section class="card help-card">
         <p><strong>This is your owner page.</strong> Every change you make here shows in your customer bot right away — no need to print the QR code again.</p>
         <details>
@@ -65,7 +162,8 @@
             <li>New item: Items → "+ Add item" → name, price, details and a photo → "Save item".</li>
             <li>Price changed: find the item → "Edit" → change the price → "Save item".</li>
             <li>Item finished: "Mark out of stock". When it is back, "Mark in stock".</li>
-            <li>Photos: add your main shop photo, your photo and up to 10 gallery photos.</li>
+            <li>Photos: add your main shop photo, your photo and up to 10 gallery photos. Each item can have up to 5 photos.</li>
+            <li>Neat item photos: tap ✨ on an item photo to get a clean studio photo (white background). Without it, your photo is shown as you took it (only straightened and brightened), so a messy background stays messy.</li>
             <li>Customer questions: answer the questions your bot could not answer. From then on the bot uses your answer.</li>
             <li>Customer requests: photos and pre-orders customers send from the Requests tab of your bot. Accept, mark ready or reply — the customer sees it in the bot.</li>
             <li>Order status: add each order by its bill number and update it (received → ready → delivered). Customers check it in the bot.</li>
@@ -91,6 +189,12 @@
           <summary>Answered questions (<span id="answeredCount">0</span>)</summary>
           <div class="questions" id="answeredList"></div>
         </details>
+      </section>
+
+      <section class="card" id="answersCard">
+        <h2>Saved answers <span class="count-badge" id="answersCount" hidden></span></h2>
+        <p class="muted">What your assistant tells customers, from your setup answers. Edit, hide (keeps it saved) or delete any of them. You can also say it in "Update with chat".</p>
+        <div class="questions" id="answersList"></div>
       </section>
 
       <section class="card" id="requests">
@@ -171,7 +275,8 @@
           <h3 id="itemFormTitle">Add item</h3>
           <label>Name <input name="name" maxlength="120" required></label>
           <label>Price <input name="price_text" maxlength="80" placeholder="For example ₹799 or ₹499–₹999"></label>
-          <label>Details <textarea name="details" maxlength="600" rows="3" placeholder="Size, colour, material, warranty…"></textarea></label>
+          <label>Details <textarea name="details" maxlength="600" rows="3" placeholder="One point per line, or separate with |, for example: 8GB RAM | 512GB SSD | 1 year warranty"></textarea></label>
+          <label>Stock count (optional) <input name="qty" type="number" min="0" max="999999" step="1" inputmode="numeric" placeholder="How many pieces you have. Leave empty if you do not count."></label>
           <label class="check"><input type="checkbox" name="out"> Out of stock</label>
           <label>Photo <input type="file" name="photo" accept="image/*"></label>
           <div class="row">
@@ -183,6 +288,6 @@
       </section>
     </main>
   </div>
-  <script type="module" src="./owner.js?v=8"></script>
+  <script type="module" src="./owner.js?v=29"></script>
 </body>
 </html>
