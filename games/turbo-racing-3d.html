@@ -90,6 +90,9 @@ body.touch #nitroBox{width:min(180px,34vw)}
 .howList i{flex:0 0 26px;text-align:center;font-style:normal;font-size:17px}
 #finishStars{font-size:38px;color:#ffd76a;letter-spacing:6px}
 .opt small{display:block;color:#ffd76a;font-size:10px;line-height:1.2}
+#stick{position:fixed;border-radius:50%;border:2px solid #ffffff70;background:#0b0f1d40;transform:translate(-50%,-50%);pointer-events:none;z-index:4}
+#knob{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px;border-radius:50%;background:#ffffffc0;box-shadow:0 3px 12px #0008}
+#stick.nitro #knob{background:#27d3ff}#stick.brake #knob{background:#ff4d6d}
 </style>
 </head>
 <body>
@@ -118,6 +121,8 @@ body.touch #nitroBox{width:min(180px,34vw)}
   </div>
 </div>
 
+<div id="stick" aria-hidden="true" hidden><div id="knob"></div></div>
+
 <div id="touch" hidden>
   <button class="tb" id="tLeft" type="button" aria-label="Steer left">◀</button>
   <button class="tb" id="tRight" type="button" aria-label="Steer right">▶</button>
@@ -136,7 +141,7 @@ body.touch #nitroBox{width:min(180px,34vw)}
     <div class="lbl">LAPS</div><div class="row" id="lapRow"></div>
     <div class="lbl">CAR COLOUR</div><div class="row" id="colorRow"></div>
     <button class="go" id="startBtn" type="button">🏁 START RACE</button>
-    <p class="help">Keyboard: ↑/W accelerate · ↓/S brake &amp; reverse · ←→/AD steer · Space drift · Shift or N nitro · C camera · P pause<br>Touch: the car accelerates by itself. Use the on-screen buttons.</p>
+    <p class="help">Keyboard: ↑/W accelerate · ↓/S brake &amp; reverse · ←→/AD steer · Space drift · Shift or N nitro · C camera · P pause<br>Touch: the car accelerates by itself. Drag a finger to steer (up nitro, down brake) or use the buttons.</p>
   </div>
 </div>
 
@@ -145,7 +150,7 @@ body.touch #nitroBox{width:min(180px,34vw)}
     <h2>How to play</h2>
     <ul class="howList">
       <li><i>🏁</i><span><b>Goal:</b> finish all laps before the time runs out, without losing all 3 lives.</span></li>
-      <li><i>🕹️</i><span><b>Phone:</b> the car drives by itself. ◀ ▶ steer, BRAKE, DRIFT, NITRO.<br><b>Keyboard:</b> ↑ go, ↓ brake, ← → steer, Space drift, Shift nitro.</span></li>
+      <li><i>🕹️</i><span><b>Phone:</b> the car drives by itself. Drag a finger anywhere on the road: left or right to steer, up for nitro, down to brake. The ◀ ▶, BRAKE, DRIFT and NITRO buttons work too.<br><b>Keyboard:</b> ↑ go, ↓ brake, ← → steer, Space drift, Shift nitro.</span></li>
       <li><i>⏱️</i><span><b>Timer:</b> every CHECKPOINT gate adds time, so keep moving. At 0 the game is over.</span></li>
       <li><i>🚧</i><span><b>Red barrels and barriers</b> cost 1 life. Steer around them.</span></li>
       <li><i>🛢️</i><span><b>Oil</b> makes the car slide. No life lost.</span></li>
@@ -990,12 +995,12 @@ let isTouch=false;
 const input={gas:false,brake:false,left:false,right:false,drift:false,nitro:false};
 function readInput(){
   const k=c=>!!keys[c];
-  input.brake=k('ArrowDown')||k('KeyS')||!!touches.tBrake;
+  input.brake=k('ArrowDown')||k('KeyS')||!!touches.tBrake||swipe.brake;
   input.gas=k('ArrowUp')||k('KeyW')||(isTouch&&!input.brake);
   input.left=k('ArrowLeft')||k('KeyA')||!!touches.tLeft;
   input.right=k('ArrowRight')||k('KeyD')||!!touches.tRight;
   input.drift=k('Space')||!!touches.tDrift;
-  input.nitro=k('ShiftLeft')||k('ShiftRight')||k('KeyN')||!!touches.tNitro;
+  input.nitro=k('ShiftLeft')||k('ShiftRight')||k('KeyN')||!!touches.tNitro||swipe.nitro;
 }
 window.addEventListener('keydown',e=>{
   if(state==='menu'||state==='finished')return;
@@ -1008,7 +1013,7 @@ window.addEventListener('keydown',e=>{
   keys[e.code]=true;
 });
 window.addEventListener('keyup',e=>{keys[e.code]=false;});
-function releaseAll(){Object.keys(keys).forEach(k=>keys[k]=false);Object.keys(touches).forEach(k=>touches[k]=false);document.querySelectorAll('.tb').forEach(b=>b.classList.remove('on'));}
+function releaseAll(){endSwipe();Object.keys(keys).forEach(k=>keys[k]=false);Object.keys(touches).forEach(k=>touches[k]=false);document.querySelectorAll('.tb').forEach(b=>b.classList.remove('on'));}
 window.addEventListener('blur',releaseAll);
 function enableTouch(){if(isTouch)return;isTouch=true;document.body.classList.add('touch');if(state!=='menu'&&state!=='finished')$('touch').hidden=false;}
 if(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches)enableTouch();
@@ -1019,6 +1024,41 @@ document.querySelectorAll('.tb').forEach(b=>{
   ['pointerup','pointercancel','lostpointercapture'].forEach(n=>b.addEventListener(n,()=>set(false)));
   b.addEventListener('contextmenu',e=>e.preventDefault());
 });
+
+// A finger dragged anywhere on the road: sideways steers, up holds nitro, down holds the brake.
+const swipe={id:null,x0:0,y0:0,x:0,nitro:false,brake:false};
+const swipeReach=()=>clamp(Math.min(window.innerWidth,window.innerHeight)*.16,48,80);
+function drawStick(x,y){
+  const R=swipeReach(),el=$('stick'),dx=clamp(x-swipe.x0,-R,R),dy=clamp(y-swipe.y0,-R,R);
+  el.style.width=el.style.height=R*2+'px';el.style.left=swipe.x0+'px';el.style.top=swipe.y0+'px';
+  $('knob').style.transform='translate('+dx+'px,'+dy+'px)';
+  el.classList.toggle('nitro',swipe.nitro);el.classList.toggle('brake',swipe.brake);el.hidden=false;
+}
+function endSwipe(){
+  swipe.id=null;swipe.x=0;swipe.nitro=swipe.brake=false;$('stick').hidden=true;
+}
+const road=renderer.domElement;
+road.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='mouse'||swipe.id!==null||(state!=='countdown'&&state!=='racing'))return;
+  e.preventDefault();enableTouch();
+  swipe.id=e.pointerId;swipe.x0=e.clientX;swipe.y0=e.clientY;
+  try{road.setPointerCapture(e.pointerId);}catch(_){}
+  drawStick(e.clientX,e.clientY);
+});
+road.addEventListener('pointermove',e=>{
+  if(e.pointerId!==swipe.id)return;
+  e.preventDefault();
+  const R=swipeReach();
+  // The centre follows a finger that goes too far, so turning back answers at once.
+  swipe.x0=clamp(swipe.x0,e.clientX-R,e.clientX+R);
+  swipe.y0=clamp(swipe.y0,e.clientY-R*1.3,e.clientY+R*1.3);
+  const dx=(e.clientX-swipe.x0)/R,dy=(e.clientY-swipe.y0)/R;
+  swipe.x=Math.abs(dx)<.1?0:dx;
+  swipe.nitro=dy<-.9;swipe.brake=dy>.9;
+  drawStick(e.clientX,e.clientY);
+});
+['pointerup','pointercancel','lostpointercapture'].forEach(n=>road.addEventListener(n,e=>{if(e.pointerId===swipe.id)endSwipe();}));
+road.addEventListener('contextmenu',e=>e.preventDefault());
 
 /* ---------- Race ---------- */
 let player=null,rivals=[],cars=[],raceTime=0,countdown=0,bannerTime=0,cameraMode=0,itemSpin=0,shake=0,flash=0;
@@ -1107,7 +1147,7 @@ function updateRival(r,dt){
 }
 function updatePlayer(dt){
   const p=player,auto=!!(p.finish||p.failed);
-  let steerTarget=(input.right?1:0)-(input.left?1:0);
+  let steerTarget=clamp((input.right?1:0)-(input.left?1:0)+swipe.x,-1,1);
   let gas=input.gas,brake=input.brake,drift=input.drift,nitro=input.nitro;
   if(auto){ // cool-down lap drives itself
     const aim=track.angle[(p.idx+14)%SAMPLES];
@@ -1433,7 +1473,7 @@ function startRace(){
   setupRace();
   state='countdown';acc=0;
   show(null);$('hud').hidden=false;$('touch').hidden=!isTouch;
-  $('hint').textContent=player.challenge?'Cross checkpoints for more time · Dodge the red barrels and barriers':'';
+  $('hint').textContent=(isTouch?'Drag your finger: ◀ ▶ steer · up = nitro · down = brake. ':'')+(player.challenge?'Cross checkpoints for more time and dodge the red barrels.':'');
   showBanner('3',1);beep(440,.18);updateHud();
 }
 function togglePause(){
