@@ -150,7 +150,7 @@ body.touch #nitroBox{width:min(180px,34vw)}
     <h2>How to play</h2>
     <ul class="howList">
       <li><i>🏁</i><span><b>Goal:</b> finish all laps before the time runs out, without losing all 3 lives.</span></li>
-      <li><i>🕹️</i><span><b>Phone:</b> the car drives by itself. Drag a finger anywhere on the road: left or right to steer, up for nitro, down to brake. The ◀ ▶, BRAKE, DRIFT and NITRO buttons work too.<br><b>Keyboard:</b> ↑ go, ↓ brake, ← → steer, Space drift, Shift nitro.</span></li>
+      <li><i>🕹️</i><span><b>Phone:</b> the car drives by itself. Drag a finger anywhere on the road: left or right to steer, up for nitro, down to brake. The ◀ ▶, BRAKE, DRIFT and NITRO buttons work too. Change how sensitive the finger is in the Pause ⏸ screen.<br><b>Keyboard:</b> ↑ go, ↓ brake, ← → steer, Space drift, Shift nitro.</span></li>
       <li><i>⏱️</i><span><b>Timer:</b> every CHECKPOINT gate adds time, so keep moving. At 0 the game is over.</span></li>
       <li><i>🚧</i><span><b>Red barrels and barriers</b> cost 1 life. Steer around them.</span></li>
       <li><i>🛢️</i><span><b>Oil</b> makes the car slide. No life lost.</span></li>
@@ -166,6 +166,7 @@ body.touch #nitroBox{width:min(180px,34vw)}
 <div class="overlay" id="pauseScreen" hidden>
   <div class="panel">
     <h2>Paused</h2>
+    <div class="lbl">FINGER STEERING SENSITIVITY</div><div class="row" id="swipeRow"></div>
     <button class="go" id="resumeBtn" type="button">▶ Resume</button>
     <div class="row"><button class="go alt" id="restartBtn" type="button">↻ Restart</button><button class="go alt" id="quitBtn" type="button">☰ Menu</button></div>
   </div>
@@ -229,6 +230,7 @@ const settings={
   diff:DIFFS[saved.diff]?saved.diff:'medium',
   laps:[2,3,5].includes(saved.laps)?saved.laps:3,
   mode:MODES[saved.mode]?saved.mode:'challenge',
+  swipe:['low','medium','high'].includes(saved.swipe)?saved.swipe:'low',
   color:COLORS.includes(saved.color)?saved.color:COLORS[0],
   muted:!!saved.muted
 };
@@ -1027,10 +1029,13 @@ document.querySelectorAll('.tb').forEach(b=>{
 
 // A finger dragged anywhere on the road: sideways steers, up holds nitro, down holds the brake.
 const swipe={id:null,x0:0,y0:0,x:0,nitro:false,brake:false};
-const swipeReach=()=>clamp(Math.min(window.innerWidth,window.innerHeight)*.16,48,80);
+// How far the finger travels for full lock, as a share of the screen's short side.
+const SWIPE_LEVELS={low:{name:'Low',travel:.36},medium:{name:'Medium',travel:.27},high:{name:'High',travel:.19}};
+const swipeReach=()=>Math.max(60,Math.min(window.innerWidth,window.innerHeight)*SWIPE_LEVELS[settings.swipe].travel);
+const STICK=56; // drawn radius of the joystick
 function drawStick(x,y){
-  const R=swipeReach(),el=$('stick'),dx=clamp(x-swipe.x0,-R,R),dy=clamp(y-swipe.y0,-R,R);
-  el.style.width=el.style.height=R*2+'px';el.style.left=swipe.x0+'px';el.style.top=swipe.y0+'px';
+  const R=swipeReach(),el=$('stick'),dx=clamp((x-swipe.x0)/R,-1,1)*STICK,dy=clamp((y-swipe.y0)/R,-1,1)*STICK;
+  el.style.width=el.style.height=STICK*2+'px';el.style.left=swipe.x0+'px';el.style.top=swipe.y0+'px';
   $('knob').style.transform='translate('+dx+'px,'+dy+'px)';
   el.classList.toggle('nitro',swipe.nitro);el.classList.toggle('brake',swipe.brake);el.hidden=false;
 }
@@ -1051,10 +1056,13 @@ road.addEventListener('pointermove',e=>{
   const R=swipeReach();
   // The centre follows a finger that goes too far, so turning back answers at once.
   swipe.x0=clamp(swipe.x0,e.clientX-R,e.clientX+R);
-  swipe.y0=clamp(swipe.y0,e.clientY-R*1.3,e.clientY+R*1.3);
-  const dx=(e.clientX-swipe.x0)/R,dy=(e.clientY-swipe.y0)/R;
-  swipe.x=Math.abs(dx)<.1?0:dx;
-  swipe.nitro=dy<-.9;swipe.brake=dy>.9;
+  // Nitro and brake need a clear movement up or down, whatever the steering level.
+  const UP=80;
+  swipe.y0=clamp(swipe.y0,e.clientY-UP*1.3,e.clientY+UP*1.3);
+  const dx=(e.clientX-swipe.x0)/R,dy=e.clientY-swipe.y0;
+  // Gentle near the middle, full lock only at the end of the travel.
+  swipe.x=Math.abs(dx)<.06?0:Math.sign(dx)*Math.pow(Math.min(1,(Math.abs(dx)-.06)/.94),1.6);
+  swipe.nitro=dy<-UP;swipe.brake=dy>UP;
   drawStick(e.clientX,e.clientY);
 });
 ['pointerup','pointercancel','lostpointercapture'].forEach(n=>road.addEventListener(n,e=>{if(e.pointerId===swipe.id)endSwipe();}));
@@ -1568,6 +1576,7 @@ function markStars(){
 }
 function showModeHint(){$('modeHint').textContent=MODES[settings.mode].hint;}
 choiceRow('modeRow',Object.keys(MODES),()=>settings.mode,v=>{settings.mode=v;saveSettings();showModeHint();},(b,v)=>b.textContent=MODES[v].name);
+choiceRow('swipeRow',Object.keys(SWIPE_LEVELS),()=>settings.swipe,v=>{settings.swipe=v;saveSettings();},(b,v)=>b.textContent=SWIPE_LEVELS[v].name);
 choiceRow('trackRow',Object.keys(TRACKS),()=>settings.track,v=>{settings.track=v;saveSettings();previewTrack();},(b,v)=>b.textContent=TRACKS[v].name);
 choiceRow('diffRow',Object.keys(DIFFS),()=>settings.diff,v=>{settings.diff=v;saveSettings();},(b,v)=>b.textContent=DIFFS[v].name);
 choiceRow('lapRow',[2,3,5],()=>settings.laps,v=>{settings.laps=v;saveSettings();},(b,v)=>b.textContent=v+' laps');
