@@ -32,6 +32,9 @@
   #controls{position:fixed;left:0;right:0;bottom:0;padding:8px 8px calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:8px}
   .row{display:flex;gap:8px;width:100%;max-width:460px}
   .row button{flex:1;padding:12px 4px;font-weight:800;font-size:14px}
+  #stepRow{justify-content:space-between}
+  #stepRow button{flex:0 0 108px;padding:11px 4px;background:rgba(13,22,52,.9);border:1px solid rgba(255,216,77,.6)}
+  #stepRow button.on{background:#ffd84d;color:#151515}
   .row button small{display:block;font-weight:500;font-size:10px;opacity:.75}
   .row button.on{background:#ffd84d;color:#151515}
   #btnDefend{background:#2f6f4f}#btnDrive{background:#1971c2}#btnLoft{background:#c92a5a}
@@ -69,6 +72,10 @@
 
 <div id="controls">
   <div id="batUI" class="hidden" style="display:contents">
+    <div class="row" id="stepRow">
+      <button type="button" id="stepLeg" aria-label="Move batter to leg side">◀ Step leg<small>A key</small></button>
+      <button type="button" id="stepOff" aria-label="Move batter to off side">Step off ▶<small>D key</small></button>
+    </div>
     <div class="bar"><div class="zone" id="zoneOk"></div><div class="zone core" id="zoneBest"></div><div class="needle" id="batNeedle"></div></div>
     <div class="row" id="dirRow">
       <button type="button" data-dir="-1">↖ Leg<small>← key</small></button>
@@ -479,6 +486,7 @@ function paintKits(batColor, fieldColor, fieldPants) {
 }
 
 function placePlayers(shuffle) {
+  guard = guardGoal = 0;
   if (shuffle) fieldHomes = FIELD.map(f => ({ x: f[0] + rand(-3, 3), z: f[1] + rand(-3, 3) }));
   striker.root.position.set(-0.46, 0, 8.9); striker.root.rotation.y = Math.PI / 2;
   partner.root.position.set(-1.35, 0, -8.6); partner.root.rotation.y = 0;
@@ -547,6 +555,10 @@ $('mute').onclick = () => { muted = !muted; $('mute').textContent = muted ? '�
 const M = { level: 'medium', innings: 1, youBatFirst: true, batting: 'you', runs: [0, 0], wkts: [0, 0], legal: [0, 0], fours: [0, 0], sixes: [0, 0], over: [] };
 let party = null, phase = 'menu', clock = 0, ball_ = null, shot = null, play = null, sel = { dir: 0, type: 'pace' };
 let aim = { x: 0.12, z: 5 }, meterValue = 0.5, lastKind = '';
+/* guard: how far the batter has moved from the normal stance (+ is off side, - is leg side) */
+const GUARD_X = -0.46, GUARD_MIN = -0.8, GUARD_MAX = 0.9;
+let guard = 0, guardGoal = 0, stepPhase = 0;
+const held = { keyLeg: false, keyOff: false, btnLeg: false, btnOff: false };
 const idx = () => M.innings - 1;
 const youBat = () => M.batting === 'you';
 const oversText = n => Math.floor(n / 6) + '.' + (n % 6);
@@ -604,7 +616,7 @@ function startInnings() {
   $('board').classList.remove('hidden'); updateBoard(); banner(); showControls(null); setCamera(true);
   const chase = M.innings === 2 ? '<p>Target: <b>' + (M.runs[0] + 1) + '</b> from 12 balls.</p>' : '';
   const how = youBat()
-    ? '<p>Pick a direction, then tap <b>Defend</b>, <b>Drive</b> or <b>Loft</b> as the white marker reaches the green zone.<br>Keys: ← → direction, S defend, Space drive, W loft.</p>'
+    ? '<p><b>Move</b> the batter with Step leg / Step off, or drag on the screen. Pick a shot direction, then tap <b>Defend</b>, <b>Drive</b> or <b>Loft</b> as the white marker reaches the green zone.<br>Keys: A D move, ← → direction, S defend, Space drive, W loft.</p>'
     : '<p>Choose Pace, Swing or Spin. <b>Tap or drag on the pitch</b> to aim, press <b>Bowl</b>, then stop the needle in the middle.<br>Keys: arrows aim, 1–4 ball type, Space bowl.</p>';
   modal('<h2>' + (youBat() ? '🏏 You are batting' : '🎯 You are bowling') + '</h2>' + chase + how + '<button type="button" class="primary" id="go">Start</button>',
     { go: () => { audio(); closeModal(); nextBall(); } });
@@ -663,16 +675,18 @@ function aiDelivery() {
   if (Math.random() < 0.06) bx = Math.random() < 0.6 ? rand(1.35, 1.6) : rand(-1.2, -1.0);
   return makeDelivery(type, bx, bz);
 }
-const isWide = d => d.ax > 0.95 || d.ax < -0.72;
+/* moving across moves the wide line with the batter on that side */
+const isWide = (d, off = 0) => d.ax > 0.95 + Math.max(0, off) || d.ax < -0.72 + Math.min(0, off);
 
 /* ---------- shots and fielding ---------- */
 function resolveContact(d, s, windowScale) {
   const w = windowScale * (s.kind === 'defend' ? 1.6 : 1);
   const adt = Math.abs(s.dt);
   let q = adt < 0.04 * w ? 3 : adt < 0.085 * w ? 2 : adt < 0.145 * w ? 1 : 0;
-  if (d.ax > 1.2 || d.ax < -0.95) q = 0;
+  const rel = d.ax - (s.off || 0);
+  if (rel > 1.2 || rel < -0.95) q = 0;
   if (q && s.kind !== 'defend') {
-    if ((s.dir === -1 && d.ax > 0.32) || (s.dir === 1 && d.ax < -0.22)) q--;
+    if ((s.dir === -1 && rel > 0.32) || (s.dir === 1 && rel < -0.22)) q--;
     if (s.kind === 'loft' && d.length === 'Yorker') q--;
   }
   if (q <= 0) return null;
@@ -765,6 +779,7 @@ function finishBall(o) {
       else if (o.runs === 6) { M.sixes[i]++; chipClass = 'six'; big = 'SIX!'; color = '#e599f7'; }
       else big = o.runs ? o.runs + (o.runs === 1 ? ' RUN' : ' RUNS') : 'DOT BALL';
       if (o.dropped) sub = 'Dropped catch!';
+      if (o.note) sub = o.note;
     }
   }
   if (M.over.filter(c => c[1] !== 'extra').length >= 6) M.over = [];
@@ -819,7 +834,7 @@ function afterBall() {
 /* ---------- controls ---------- */
 function swing(kind) {
   if (phase !== 'flight' || !youBat() || shot) return;
-  shot = { kind, dir: sel.dir, at: clock, dt: clock + SWING_LAG - ball_.T, done: false };
+  shot = { kind, dir: sel.dir, off: guard, at: clock, dt: clock + SWING_LAG - ball_.T, done: false };
 }
 function setDir(d) { sel.dir = d; [...$('dirRow').children].forEach(b => b.classList.toggle('on', +b.dataset.dir === d)); }
 function setType(t) { sel.type = t; [...$('typeRow').children].forEach(b => b.classList.toggle('on', b.dataset.type === t)); }
@@ -833,6 +848,20 @@ press($('btnLoft'), () => swing('loft'));
 [...$('dirRow').children].forEach(b => press(b, () => setDir(+b.dataset.dir)));
 [...$('typeRow').children].forEach(b => press(b, () => setType(b.dataset.type)));
 press($('btnBowl'), bowlPress);
+[['stepLeg', 'btnLeg'], ['stepOff', 'btnOff']].forEach(([id, key]) => {
+  const el = $(id), set = on => { held[key] = on; el.classList.toggle('on', on); };
+  el.addEventListener('pointerdown', e => { e.preventDefault(); set(true); });
+  ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture'].forEach(t => el.addEventListener(t, () => set(false)));
+  /* keyboard activation of the focused button takes one step */
+  el.addEventListener('click', e => { if (e.detail === 0 && !shot) guardGoal = clamp(guard + (key === 'btnOff' ? 0.3 : -0.3), GUARD_MIN, GUARD_MAX); });
+});
+function releaseKeys() { held.keyLeg = held.keyOff = false; }
+window.addEventListener('blur', releaseKeys);
+window.addEventListener('keyup', e => {
+  const k = e.key.toLowerCase();
+  if (k === 'a') held.keyLeg = false;
+  if (k === 'd') held.keyOff = false;
+});
 
 function bowlPress() {
   if (youBat()) return;
@@ -851,6 +880,7 @@ function bowlPress() {
 }
 function planAiShot() {
   const d = ball_, L = LEVELS[M.level];
+  d.aiMove = 0;
   if (isWide(d) && Math.random() < 0.85) return null;
   const left = Math.max(1, BALLS - M.legal[idx()]);
   const need = M.innings === 2 ? (M.runs[0] + 1 - M.runs[1]) / left : 1.6;
@@ -865,7 +895,8 @@ function planAiShot() {
   if (k === lastKind) hard *= 0.8;
   lastKind = k;
   const dt = gauss() * L.aiSd * hard;
-  return { kind, dir, dt, at: d.T + dt - SWING_LAG, done: false };
+  d.aiMove = clamp((d.ax - 0.1) * 0.7, -0.35, 0.35) + (kind === 'loft' && Math.random() < 0.12 ? 0.45 : 0);
+  return { kind, dir, dt, off: d.aiMove, at: d.T + dt - SWING_LAG, done: false };
 }
 
 const ray = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), ndc = new THREE.Vector2();
@@ -877,10 +908,16 @@ function aimAt(e) {
   ray.setFromCamera(ndc, camera);
   if (ray.ray.intersectPlane(ground, tmp)) { aim.x = clamp(tmp.x, -0.9, 1.15); aim.z = clamp(tmp.z, 0.6, 8.1); }
 }
-canvas.addEventListener('pointerdown', e => { dragging = true; aimAt(e); });
-canvas.addEventListener('pointermove', e => { if (dragging) aimAt(e); });
-window.addEventListener('pointerup', () => { dragging = false; });
-window.addEventListener('pointercancel', () => { dragging = false; });
+let drag = null;
+canvas.addEventListener('pointerdown', e => { dragging = true; drag = { id: e.pointerId, x: e.clientX, guard }; aimAt(e); });
+canvas.addEventListener('pointermove', e => {
+  if (!dragging || !drag || e.pointerId !== drag.id) return;
+  if (youBat() && !shot && (phase === 'runup' || phase === 'flight')) guardGoal = clamp(drag.guard + (e.clientX - drag.x) / Math.min(window.innerWidth, 700) * 3, GUARD_MIN, GUARD_MAX);
+  aimAt(e);
+});
+const endDrag = e => { if (drag && e.pointerId === drag.id) { dragging = false; drag = null; } };
+window.addEventListener('pointerup', endDrag);
+window.addEventListener('pointercancel', endDrag);
 
 window.addEventListener('keydown', e => {
   if (!$('modal').classList.contains('hidden')) return;
@@ -888,8 +925,10 @@ window.addEventListener('keydown', e => {
   if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
   if (e.repeat && k === ' ') return;
   if (youBat()) {
-    if (k === 'arrowleft' || k === 'a') setDir(-1);
-    else if (k === 'arrowright' || k === 'd') setDir(1);
+    if (k === 'a') held.keyLeg = true;
+    else if (k === 'd') held.keyOff = true;
+    else if (k === 'arrowleft') setDir(-1);
+    else if (k === 'arrowright') setDir(1);
     else if (k === 'arrowup') setDir(0);
     else if (k === ' ' || k === 'j') swing('drive');
     else if (k === 'w' || k === 'k') swing('loft');
@@ -911,7 +950,7 @@ function setLens() {
   const w = window.innerWidth, h = window.innerHeight, tall = camera.aspect < 0.9;
   const playing = phase === 'aim' || phase === 'meter' || phase === 'runup' || phase === 'flight' || phase === 'keep';
   const fov = !playing ? (tall ? 56 : 48) : youBat() ? (tall ? 46 : 38) : (tall ? 48 : 36);
-  const lift = !playing ? 0 : Math.round(youBat() ? Math.min(h * 0.14, 110) : Math.min(h * 0.05, 40));
+  const lift = !playing ? 0 : Math.round(youBat() ? Math.min(h * 0.17, 135) : Math.min(h * 0.05, 40));
   if (camera.fov === fov && camera.userData.lift === lift && camera.userData.w === w && camera.userData.h === h) return;
   camera.fov = fov; camera.userData = { lift, w, h };
   camera.setViewOffset(w, h, 0, lift, w, h);
@@ -932,7 +971,7 @@ function setCamera(snap) {
     wantPos.set(b.x * 0.35 - (b.x / len) * 9, 5 + b.y * 0.35, b.z * 0.4 + 19);
     wantLook.set(b.x, b.y * 0.7, b.z);
   } else if (youBat()) {
-    wantPos.set(0.15, tall ? 3.9 : 3.2, tall ? 17 : 16); wantLook.set(0, tall ? 0.3 : 0.6, 0);
+    wantPos.set(0.15 + guard * 0.25, tall ? 3.9 : 3.2, tall ? 17 : 16); wantLook.set(guard * 0.1, tall ? 0.3 : 0.6, 0);
   } else {
     wantPos.set(0.6, tall ? 7 : 4.7, tall ? -18 : -15); wantLook.set(0, tall ? -0.2 : 1.1, 2.5);
   }
@@ -1026,8 +1065,29 @@ function animateHit(dt) {
   if (clock >= o.length) finishBall({ runs: o.runs, wicket: o.wicket, dropped: s.dropped, hero: s.type === 'caught' ? s.man.who : null });
 }
 
+function moveBatter(dt) {
+  if (shot && youBat()) return; /* feet are set once the swing starts */
+  if (youBat()) {
+    const push = (held.keyOff || held.btnOff ? 1 : 0) - (held.keyLeg || held.btnLeg ? 1 : 0);
+    if (push) guardGoal = clamp(guard + push * 0.3, GUARD_MIN, GUARD_MAX);
+  } else {
+    if (shot && clock >= shot.at) return;
+    guardGoal = phase === 'flight' && ball_ ? ball_.aiMove || 0 : 0;
+  }
+  const step = clamp(guardGoal - guard, -2.4 * dt, 2.4 * dt);
+  guard += step;
+  striker.root.position.x = GUARD_X + guard;
+  /* batter is side-on, so sideways on screen is a forward or back step for the body */
+  batStance(striker);
+  if (Math.abs(step) > 0.002) {
+    stepPhase += dt * 15;
+    const a = Math.sin(stepPhase) * 0.35;
+    setLegs(striker, -0.24 + a, 0.46 + Math.max(0, a), -0.24 - a, 0.46 + Math.max(0, -a));
+  }
+}
 function update(dt) {
   clock += dt;
+  if (phase === 'runup' || phase === 'flight') moveBatter(dt);
   if (phase === 'runup') {
     if (youBat() && clock < 0) return;
     animateRunUp(dt);
@@ -1044,10 +1104,24 @@ function update(dt) {
     else marker.visible = clock < d.tb;
     animateBat();
     if (shot && !shot.done && clock >= shot.at + SWING_LAG && !d.noBall && makeContact()) return;
-    const tStumps = d.tb + (d.T - d.tb) * (STUMP_Z - d.bz) / (CONTACT_Z - d.bz);
+    const reachTime = z => d.tb + (d.T - d.tb) * (z - d.bz) / (CONTACT_Z - d.bz);
+    const tStumps = reachTime(STUMP_Z);
+    /* missed it with the body in the way: pads, or LBW if it was going on to hit */
+    const tPad = reachTime(striker.root.position.z);
+    if (clock >= tPad && !d.noBall && (!shot || shot.done)) {
+      deliveryPos(d, tPad, tmp);
+      if (Math.abs(tmp.x - striker.root.position.x) < 0.2 && tmp.y < 1.0) {
+        ball.position.copy(tmp);
+        deliveryPos(d, tStumps, tmp);
+        const out = Math.abs(tmp.x) < 0.17 && tmp.y < 0.76 && d.bx > -0.2;
+        sfx.bounce();
+        finishBall(out ? { runs: 0, wicket: 'LBW' } : { runs: 0, note: 'Off the pad' });
+        return;
+      }
+    }
     if (clock >= tStumps) {
       deliveryPos(d, tStumps, tmp);
-      if (!d.noBall && !isWide(d) && Math.abs(tmp.x) < 0.17 && tmp.y < 0.76) {
+      if (!d.noBall && Math.abs(tmp.x) < 0.17 && tmp.y < 0.76) {
         breakStumps(); finishBall({ runs: 0, wicket: 'Bowled' });
       } else { phase = 'keep'; }
     }
@@ -1057,7 +1131,7 @@ function update(dt) {
     updateTrail(); animateBat();
     if (ball.position.z > 11.9) {
       if (ball_.noBall) finishBall({ extra: 'No ball' });
-      else if (isWide(ball_)) finishBall({ extra: 'Wide' });
+      else if (isWide(ball_, guard)) finishBall({ extra: 'Wide' });
       else finishBall({ runs: 0 });
     }
   } else if (phase === 'hit') {
@@ -1124,7 +1198,7 @@ function boot(saved) {
 if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || null);
 
 /* Read-only view of the match, used by automated tests. */
-window.__cricket = () => ({ phase, clock, T: ball_ && ball_.T, batting: M.batting, innings: M.innings, runs: M.runs.slice(), wkts: M.wkts.slice(), legal: M.legal.slice() });
+window.__cricket = () => ({ phase, clock, T: ball_ && ball_.T, batting: M.batting, innings: M.innings, runs: M.runs.slice(), wkts: M.wkts.slice(), legal: M.legal.slice(), guard, batterX: striker.root.position.x });
 })();
 </script>
 </body>
