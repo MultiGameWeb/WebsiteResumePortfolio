@@ -16,6 +16,7 @@ loaded only when a feature needs them.
 | `pptxgen.bundle.js` | pptxgenjs 3.12.0 (bundle, includes JSZip) | MIT | Presentation Maker PPTX export |
 | `qrcode-generator.js` | qrcode-generator 1.4.4 + a small `QRCode.toCanvas` helper | MIT | Chit managers (UPI QR) |
 | `html2canvas.min.js` | 1.4.1 | MIT | Document Editor PNG export |
+| `three.min.js` | three 0.149.0 | MIT | 3D Cricket game (`games/cricket-3d.html`) |
 | `fonts/NotoSans*_400Regular.ttf` | @expo-google-fonts 0.4.x | SIL Open Font License 1.1 (Noto fonts) | PDF Tools (Indian-language text) |
 
 License texts are in `licenses/` (`noto-fonts-OFL.txt` covers the Noto fonts). The Noto fonts are by Google and are under
