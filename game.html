@@ -31,6 +31,7 @@
     .playerFullscreen{display:inline-flex;min-height:38px;align-items:center;padding:0 12px;border:1px solid rgba(255,255,255,.15);border-radius:10px;background:rgba(255,255,255,.055);color:#eee8f7;font-size:11px;font-weight:800;cursor:pointer}
     .playerFullscreen[hidden]{display:none!important}
     .cricket-game-frame:fullscreen,.cricket-game-frame:-webkit-full-screen{width:100vw;height:100vh;height:100dvh;max-height:100dvh;border:0;border-radius:0;background:#0b1622}
+    .cricket-game-frame.cricket3d-frame:not(:fullscreen){height:calc(100dvh - 195px);min-height:380px}
     @media(max-width:480px){.cricket-game-frame{height:calc(100dvh - 96px);min-height:0;max-height:calc(100dvh - 70px)}.playerFullscreen{min-height:35px;padding:0 9px;font-size:10px}}
     @media(max-width:480px){.playerTop{align-items:flex-start}.backLink{min-height:35px;padding:0 9px;font-size:10px}#gameMount .sc-pg-panel{padding:12px!important}}
   </style>
@@ -55,7 +56,7 @@
         word:'Daily Word','daily-connections':'Daily Connections',typing:'Typing Test',
         'arrow-escape':'Arrow Escape',connect:'Connect Four','brick-breaker':'Brick Breaker',
         blocks:'Block Puzzle','n-queens':'N-Queens',memory:'Memory Match',
-        'turbo-racing':'Turbo Racing 3D','tank-arena':'Tank Arena 3D',ttt:'Tic-Tac-Toe',rps:'Rock Paper Scissors','cricket-super-over-pro':'Cricket Super Over Pro','water-sort':'Water Sort Puzzle','carrom-clash':'Carrom Clash','chess-master':'Chess Master','ludo':'Ludo vs Computer','hashi-bridges':'Hashi — Bridges Puzzle','maze-escape':'Maze Escape'
+        'turbo-racing':'Turbo Racing 3D','tank-arena':'Tank Arena 3D',ttt:'Tic-Tac-Toe',rps:'Rock Paper Scissors','cricket-super-over-pro':'Cricket Super Over Pro','cricket-3d':'Cricket 3D — 2 Overs','water-sort':'Water Sort Puzzle','carrom-clash':'Carrom Clash','chess-master':'Chess Master','ludo':'Ludo vs Computer','hashi-bridges':'Hashi — Bridges Puzzle','maze-escape':'Maze Escape'
       };
       const baseGames=new Set(['snake','memory','ttt','rps']);
       function showError(message){
@@ -112,11 +113,11 @@
           document.addEventListener('webkitfullscreenchange',updateMiniFullscreen);
           return;
         }
-        if(gameId==='cricket-super-over-pro'){
+        if(gameId==='cricket-super-over-pro'||gameId==='cricket-3d'){
           const frame=document.createElement('iframe');
-          frame.className='cricket-game-frame';
-          frame.src='games/cricket-super-over-pro.html';
-          frame.title='Cricket Super Over Pro';
+          frame.className='cricket-game-frame'+(gameId==='cricket-3d'?' cricket3d-frame':'');
+          frame.src='games/'+gameId+'.html';
+          frame.title=labels[gameId];
           frame.loading='eager';
           frame.allow='fullscreen';
           frame.allowFullscreen=true;
