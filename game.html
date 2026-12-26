@@ -56,7 +56,7 @@
         word:'Daily Word','daily-connections':'Daily Connections',typing:'Typing Test',
         'arrow-escape':'Arrow Escape',connect:'Connect Four','brick-breaker':'Brick Breaker',
         blocks:'Block Puzzle','n-queens':'N-Queens',memory:'Memory Match',
-        'turbo-racing':'Turbo Racing 3D','tank-arena':'Tank Arena 3D',ttt:'Tic-Tac-Toe',rps:'Rock Paper Scissors','cricket-super-over-pro':'Cricket Super Over Pro','cricket-3d':'Cricket 3D — 2 Overs','water-sort':'Water Sort Puzzle','carrom-clash':'Carrom Clash','chess-master':'Chess Master','ludo':'Ludo vs Computer','hashi-bridges':'Hashi — Bridges Puzzle','maze-escape':'Maze Escape'
+        'turbo-racing':'Turbo Racing 3D','highway-drive':'Highway Drive 3D','tank-arena':'Tank Arena 3D',ttt:'Tic-Tac-Toe',rps:'Rock Paper Scissors','cricket-super-over-pro':'Cricket Super Over Pro','cricket-3d':'Cricket 3D — 2 Overs','water-sort':'Water Sort Puzzle','carrom-clash':'Carrom Clash','chess-master':'Chess Master','ludo':'Ludo vs Computer','hashi-bridges':'Hashi — Bridges Puzzle','maze-escape':'Maze Escape'
       };
       const baseGames=new Set(['snake','memory','ttt','rps']);
       function showError(message){
@@ -68,9 +68,9 @@
         document.title=labels[gameId]+' | SiteCraft Games';
         document.getElementById('playerTitle').textContent=labels[gameId];
         const root=document.getElementById('gameMount');
-        if(['water-sort','carrom-clash','chess-master','ludo','hashi-bridges','maze-escape','turbo-racing','tank-arena'].includes(gameId)){
+        if(['water-sort','carrom-clash','chess-master','ludo','hashi-bridges','maze-escape','turbo-racing','highway-drive','tank-arena'].includes(gameId)){
           document.body.classList.add('mini-game-mode');
-          const gameFiles={'tank-arena':'games/tank-arena-3d.html','turbo-racing':'games/turbo-racing-3d.html','water-sort':'games/water-sort-puzzle.html','carrom-clash':'games/carrom-clash.html','chess-master':'games/chess-master.html','ludo':'games/ludo-vs-computer.html','hashi-bridges':'games/hashi-bridges.html','maze-escape':'games/maze-escape.html'};
+          const gameFiles={'highway-drive':'games/highway-drive-3d.html','tank-arena':'games/tank-arena-3d.html','turbo-racing':'games/turbo-racing-3d.html','water-sort':'games/water-sort-puzzle.html','carrom-clash':'games/carrom-clash.html','chess-master':'games/chess-master.html','ludo':'games/ludo-vs-computer.html','hashi-bridges':'games/hashi-bridges.html','maze-escape':'games/maze-escape.html'};
           const frame=document.createElement('iframe');
           frame.className='mini-game-frame';
           frame.src=gameFiles[gameId];
