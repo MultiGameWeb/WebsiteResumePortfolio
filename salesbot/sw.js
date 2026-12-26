@@ -2,7 +2,7 @@
 // come from the network first (so updates show at once), with the cached copy
 // as a fallback; API calls are never cached.
 const CACHE = 'salesbot-v31';
-const SHELL = ['./', './index.html', './styles.css?v=22', './app.js?v=30', './file-reader.js?v=2', './manifest.webmanifest', './icon.svg'];
+const SHELL = ['./', './index.html', './styles.css?v=22', './app.js?v=31', './file-reader.js?v=2', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));

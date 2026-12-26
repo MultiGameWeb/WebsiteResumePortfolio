@@ -1090,8 +1090,8 @@ async function ask(text, product = null, { voice = false } = {}) {
 
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 const TALK_LANG_KEY = 'salesbot:talkLang';
-const TALK_LANGS = [['te-IN', 'తెలుగు'], ['hi-IN', 'हिन्दी'], ['en-IN', 'English'], ['ta-IN', 'தமிழ்'], ['kn-IN', 'ಕನ್ನಡ'],
-  ['ml-IN', 'മലയാളം'], ['mr-IN', 'मराठी'], ['bn-IN', 'বাংলা'], ['gu-IN', 'ગુજરાતી'], ['ur-IN', 'اردو']];
+const TALK_LANGS = [['te-IN', 'Telugu'], ['hi-IN', 'Hindi'], ['en-IN', 'English'], ['ta-IN', 'Tamil'], ['kn-IN', 'Kannada'],
+  ['ml-IN', 'Malayalam'], ['mr-IN', 'Marathi'], ['bn-IN', 'Bengali'], ['gu-IN', 'Gujarati'], ['ur-IN', 'Urdu']];
 const talkButton = document.querySelector('#talk');
 const talkPanel = document.querySelector('#talkPanel');
 const talkOrb = document.querySelector('#talkOrb');

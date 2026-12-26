@@ -143,7 +143,7 @@ function setTool(tool){
  state.tool=tool;state.file=null;state.files=[];state.bytes=null;
  clearDownloadUrls();resetEditorState();$("fileInput").value="";$("fileList").replaceChildren();$("output").replaceChildren();$("editorWorkspace").classList.add("hidden");
  $$(".tool").forEach(card=>card.classList.toggle("active",card.dataset.tool===tool));
- $("panelTitle").textContent=toolInfo[tool]?.title||"Choose a PDF tool";$("note").textContent=toolInfo[tool]?.note||"Choose a supported tool.";
+ $("runBtn").textContent=tool==="editor"?"Open PDF":"Process PDF";$("panelTitle").textContent=toolInfo[tool]?.title||"Choose a PDF tool";$("note").textContent=toolInfo[tool]?.note||"Choose a supported tool.";
  const info=toolInfo[tool]||{};$("fileInput").accept=info.accept||"";$("fileInput").multiple=!!info.multiple;
  $("drop").classList.toggle("hidden",info.kind==="text");
  $("dropTitle").textContent=info.multiple?"Drag & drop your files here":"Drag & drop your file here";

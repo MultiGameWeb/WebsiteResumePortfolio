@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="te">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Daily Connections - Telugu & English</title>
+  <title>Daily Connections</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&family=Noto+Sans+Telugu:wght@500;700&display=swap" rel="stylesheet">
   <style>
     :root {
@@ -322,12 +322,8 @@
         <h1>Connections</h1>
         <span class="badge" id="date-badge">Today</span>
       </div>
-      <div class="lang-switch">
-        <button class="lang-btn active" id="btn-te" onclick="switchLanguage('te')">తెలుగు</button>
-        <button class="lang-btn" id="btn-en" onclick="switchLanguage('en')">English</button>
-      </div>
     </div>
-    <p class="subtitle" id="subtitle">సంబంధం ఉన్న 4 పదాలతో నాలుగు గ్రూపులను తయారు చేయండి!</p>
+    <p class="subtitle" id="subtitle">Create four groups of four! (One puzzle per day)</p>
   </header>
 
   <main class="board-container">
@@ -371,67 +367,9 @@
 
   <script>
     // =========================================================================
-    // 48 TELUGU GROUPS & 48 ENGLISH GROUPS (మొత్తం 96 గ్రూపులు = 384 పదాలు)
+    // 48 ENGLISH GROUPS
     // =========================================================================
     const CATEGORY_POOL = {
-      te: [
-        // 1 to 12
-        { title: "తెలుగు వారాల పేర్లు", words: ["సోమ", "మంగళ", "బుధ", "గురు"] },
-        { title: "ప్రసిద్ధ నదులు", words: ["గోదావరి", "కృష్ణా", "పెన్నా", "తుంగభద్ర"] },
-        { title: "షడ్రుచులలో కొన్ని", words: ["తీపి", "చేదు", "పులుపు", "వగరు"] },
-        { title: "చివర 'పురం' చేరితే ఊరి పేరు అయ్యేవి", words: ["అమలా", "హిందూ", "మార్కా", "పిఠా"] },
-        { title: "సంగీత వాయిద్యాలు", words: ["వీణ", "తబలా", "వేణువు", "మృదంగం"] },
-        { title: "నవరత్నాలలో కొన్ని", words: ["వజ్రం", "కెంపు", "పచ్చ", "నీలం"] },
-        { title: "తెలుగు మాసాలు", words: ["చైత్రం", "వైశాఖం", "శ్రావణం", "కార్తీకం"] },
-        { title: "క్రికెట్ పదాలు", words: ["బ్యాట్", "వికెట్", "బౌండరీ", "సిక్సర్"] },
-        { title: "దక్షిణ భారత రాజధానులు", words: ["హైదరాబాద్", "అమరావతి", "చెన్నై", "బెంగళూరు"] },
-        { title: "బంగారం పర్యాయపదాలు", words: ["పసిడి", "పుత్తడి", "కనకం", "స్వర్ణం"] },
-        { title: "నాలుగు దిక్కులు", words: ["తూర్పు", "పడమర", "ఉత్తరం", "దక్షిణం"] },
-        { title: "చివర 'గిరి' చేరితే ప్రసిద్ధ ప్రదేశం అయ్యేవి", words: ["యాద", "మంగళ", "చంద్ర", "భువన"] },
-
-        // 13 to 24
-        { title: "పంచభూతాలలో కొన్ని", words: ["నింగి", "నేల", "గాలి", "నీరు"] },
-        { title: "తెలుగు ఋతువులు", words: ["వసంత", "గ్రీష్మ", "వర్ష", "శరత్"] },
-        { title: "పువ్వుల పేర్లు", words: ["మల్లె", "జాజి", "గులాబీ", "చామంతి"] },
-        { title: "పండ్ల రకాలు", words: ["మామిడి", "అరటి", "జామ", "దానిమ్మ"] },
-        { title: "కూరగాయలు", words: ["వంకాయ", "బెండకాయ", "దొండకాయ", "కాకరకాయ"] },
-        { title: "ఆకుకూరలు", words: ["పాలకూర", "తోటకూర", "గోంగూర", "మెంతికూర"] },
-        { title: "భారతీయ శాస్త్రీయ నృత్యాలు", words: ["కూచిపూడి", "భరతనాట్యం", "కథక్", "ఒడిస్సీ"] },
-        { title: "రామాయణ పాత్రలు", words: ["రాముడు", "సీత", "లక్ష్మణుడు", "హనుమంతుడు"] },
-        { title: "పాండవులు", words: ["ధర్మరాజు", "భీముడు", "అర్జునుడు", "నకులుడు"] },
-        { title: "తెలుగు పండుగలు", words: ["సంక్రాంతి", "ఉగాది", "దసరా", "దీపావళి"] },
-        { title: "వంటగది దినుసులు", words: ["పసుపు", "జీలకర్ర", "ఆవాలు", "మెంతులు"] },
-        { title: "పాల ఉత్పత్తులు", words: ["పెరుగు", "వెన్న", "నెయ్యి", "జున్ను"] },
-
-        // 25 to 36
-        { title: "తెలుగు పిండివంటలు", words: ["అరిసెలు", "బూరెలు", "గారెలు", "సున్నుండలు"] },
-        { title: "లోహాలు (Metals)", words: ["ఇనుము", "రాగి", "వెండి", "సీసం"] },
-        { title: "గ్రహాలు", words: ["బుధుడు", "శుక్రుడు", "అంగారకుడు", "శని"] },
-        { title: "రాశులు (Zodiac Signs)", words: ["మేషం", "వృషభం", "మిథునం", "కర్కాటకం"] },
-        { title: "నక్షత్రాలు", words: ["అశ్విని", "భరణి", "కృత్తిక", "రోహిణి"] },
-        { title: "వేదాలు", words: ["ఋగ్వేదం", "యజుర్వేదం", "సామవేదం", "అథర్వణవేదం"] },
-        { title: "సముద్రం పర్యాయపదాలు", words: ["కడలి", "సాగరం", "జలధి", "సంద్రం"] },
-        { title: "సూర్యుడి పర్యాయపదాలు", words: ["రవి", "భానుడు", "దివాకరుడు", "భాస్కరుడు"] },
-        { title: "చంద్రుడి పర్యాయపదాలు", words: ["జాబిలి", "శశి", "సోముడు", "చందమామ"] },
-        { title: "కన్ను పర్యాయపదాలు", words: ["నేత్రం", "లోచనం", "నయనం", "చక్షువు"] },
-        { title: "అడవి జంతువులు", words: ["సింహం", "పులి", "ఏనుగు", "జింక"] },
-        { title: "పక్షులు", words: ["నెమలి", "చిలుక", "కోయిల", "పావురం"] },
-
-        // 37 to 48
-        { title: "చెట్ల భాగాలు", words: ["వేరు", "కాండం", "కొమ్మ", "ఆకు"] },
-        { title: "కంప్యూటర్ భాగాలు", words: ["మౌస్", "కీబోర్డ్", "మానిటర్", "ప్రింటర్"] },
-        { title: "రవాణా సాధనాలు", words: ["బస్సు", "రైలు", "విమానం", "పడవ"] },
-        { title: "చదరంగం (Chess) పావులు", words: ["రాజు", "మంత్రి", "శకటం", "గుర్రం"] },
-        { title: "చివర 'వరం' చేరితే ఊరి పేరు అయ్యేవి", words: ["భీమ", "అన్న", "ధర్మ", "రాజమహేంద్ర"] },
-        { title: "చివర 'పల్లి' చేరితే ఊరి పేరు అయ్యేవి", words: ["కూకట్", "కొండ", "సర్వే", "మేడి"] },
-        { title: "ఆంధ్రప్రదేశ్ జిల్లా కేంద్రాలు", words: ["గుంటూరు", "కర్నూలు", "నెల్లూరు", "చిత్తూరు"] },
-        { title: "తెలుగు వ్యాకరణ విభక్తులు", words: ["ప్రథమా", "ద్వితీయా", "తృతీయా", "చతుర్థీ"] },
-        { title: "శరీర భాగాలు", words: ["తల", "చేయి", "కాలు", "భుజం"] },
-        { title: "ఆభరణాలు", words: ["గాజులు", "ఉంగరం", "హారం", "కమ్మలు"] },
-        { title: "ధాన్యాలు / చిరుధాన్యాలు", words: ["వరి", "గోధుమ", "రాగులు", "జొన్నలు"] },
-        { title: "రంగులు", words: ["ఎరుపు", "పసుపు", "తెలుపు", "నలుపు"] }
-      ],
-
       en: [
         // 1 to 12
         { title: "CONTACT VIA TELEPHONE", words: ["CALL", "DIAL", "PHONE", "RING"] },
@@ -498,7 +436,7 @@
       { color: "var(--purple)", emoji: "🟪" }
     ];
 
-    let currentLang = 'te';
+    let currentLang = 'en';
     let activeCategories = [];
     let remainingWords = [];
     let selectedWords = [];
@@ -565,17 +503,13 @@
       document.getElementById('date-badge').textContent = `${todayStr} (#${dayNum})`;
 
       document.getElementById('subtitle').textContent =
-        currentLang === 'te'
-          ? "సంబంధం ఉన్న 4 పదాలతో నాలుగు గ్రూపులను తయారు చేయండి! (రోజుకు ఒక పజిల్)"
-          : "Create four groups of four! (One puzzle per day)";
+        "Create four groups of four! (One puzzle per day)";
       document.getElementById('mistakes-label').textContent =
-        currentLang === 'te' ? "మిగిలిన అవకాశాలు:" : "Mistakes Remaining:";
+        "Mistakes Remaining:";
       document.getElementById('next-puzzle-label').textContent =
-        currentLang === 'te' ? "తదుపరి పజిల్ (Next Daily Puzzle):" : "Next Daily Puzzle in:";
+        "Next Daily Puzzle in:";
       document.getElementById('banner-msg').textContent =
-        currentLang === 'te'
-          ? "నేటి పజిల్ పూర్తయింది! తదుపరి పజిల్ సమయం:"
-          : "Today's puzzle is complete! Next puzzle in:";
+        "Today's puzzle is complete! Next puzzle in:";
 
       activeCategories = getDailyFourCategories(currentLang);
       selectedWords = [];
@@ -649,14 +583,6 @@
         controls.style.display = 'flex';
         mistakesBox.style.display = 'flex';
       }
-    }
-
-    function switchLanguage(lang) {
-      currentLang = lang;
-      document.getElementById('btn-te').classList.toggle('active', lang === 'te');
-      document.getElementById('btn-en').classList.toggle('active', lang === 'en');
-      closeModal();
-      loadDailyGame();
     }
 
     function shuffleArray(arr) {
@@ -765,7 +691,7 @@
 
       const guessKey = [...selectedWords].sort().join('|');
       if (previousGuesses.has(guessKey)) {
-        showToast(currentLang === 'te' ? "ఇది ఇప్పటికే ప్రయత్నించారు!" : "Already guessed!");
+        showToast("Already guessed!");
         return;
       }
       previousGuesses.add(guessKey);
@@ -806,7 +732,7 @@
         mistakesRemaining--;
         renderMistakes();
         if (maxMatch === 3) {
-          showToast(currentLang === 'te' ? "ఒక్క పదం తేడాలో ఉన్నారు (One away)..." : "One away...");
+          showToast("One away...");
         }
         const tiles = document.querySelectorAll('.tile.selected');
         tiles.forEach(t => t.classList.add('shake'));
@@ -840,8 +766,8 @@
 
     function openModal() {
       document.getElementById('modal-title').textContent = didWin
-        ? (currentLang === 'te' ? "అద్భుతం! 🎉" : "Splendid! 🎉")
-        : (currentLang === 'te' ? "మంచి ప్రయత్నం!" : "Next Time!");
+        ? ("Splendid! 🎉")
+        : ("Next Time!");
       document.getElementById('emoji-grid').textContent = guessHistory.join('\n');
       document.getElementById('modal-overlay').classList.add('active');
     }

@@ -307,3 +307,9 @@ The old "Rs 1,999, 10,000 replies included" and "Rs 599 per 10,000 replies" are 
 
 ## PDF tools: the rupee sign no longer turns into "?"
 - Text → PDF, watermark and text added in the PDF editor drew "₹" as "?" because the built-in Latin font does not have it. It is now drawn with the Noto Sans Devanagari font that is already on the site.
+
+## Website text in English only
+- Removed the Telugu switch from the chit managers, Daily Connections, the word game, the typing test and the portfolio heading language. Language lists in the chatbot pages show English names (speech and reply languages themselves are unchanged).
+- PDF editor / Sign: the button now says "Open PDF".
+- Docs downloads keep non-English words in the file name.
+- AI Ad Videos: hid two sample cards whose video files are not in the repository.

@@ -176,7 +176,7 @@
       '<button class="sc-pg-tab" type="button" role="tab" aria-selected="false" data-extra-tab="typing">⌨️ Typing Test</button>' +
       '<button class="sc-pg-tab" type="button" role="tab" aria-selected="false" data-extra-tab="sudoku">🔢 Sudoku</button>' +
       '<button class="sc-pg-tab" type="button" role="tab" aria-selected="false" data-extra-tab="arrow-escape">🧭 Arrow Escape</button>' +
-      '<button class="sc-pg-tab" type="button" role="tab" aria-selected="false" data-extra-tab="daily-connections">🔗 Daily Connections · తెలుగు / English</button>' +
+      '<button class="sc-pg-tab" type="button" role="tab" aria-selected="false" data-extra-tab="daily-connections">🔗 Daily Connections</button>' +
       '<button class="sc-pg-tab" type="button" role="tab" aria-selected="false" data-extra-tab="n-queens">♛ N-Queens</button>' +
       '<button class="sc-pg-tab" type="button" role="tab" aria-selected="false" data-extra-tab="math">➗ Math Challenge</button>' +
       '<button class="sc-pg-tab" type="button" role="tab" aria-selected="false" data-extra-tab="connect">🔴 Connect Four</button>' +
@@ -294,7 +294,7 @@
     }
     function paintDailyConnections() {
       view.innerHTML = commonHead('DAILY CONNECTIONS · WORD LOGIC', 'Find four groups of four connected words.', '↻ Reload game') +
-        '<p class="sc-extra-status">A daily word-connection challenge in Telugu and English. Select four related words, submit your guess and solve all four groups. Your daily progress is saved in this browser.</p>' +
+        '<p class="sc-extra-status">A daily word-connection challenge. Select four related words, submit your guess and solve all four groups. Your daily progress is saved in this browser.</p>' +
         '<div class="sc-pg-daily-connections-shell"><iframe class="sc-pg-daily-connections-frame" data-daily-connections-frame src="games/daily-connections.html" title="Daily Connections Telugu and English game" loading="lazy" allow="clipboard-write; fullscreen" allowfullscreen></iframe></div>';
     }
     function paintNQueens() {
@@ -359,7 +359,7 @@
     const teluguWords = ['తెలుగు','మనసు','కలలు','వెలుగు','విజయం','ప్రకృతి','నగరం','గెలుపు','చదువు','దేవుడు','పండుగ','కవిత','మాటలు','పాటలు','సమయం','వానలు','మేఘాలు','పుస్తకం','సహాయం','గురువు','బంగారం','తారలు','చెలిమి','హాయిగా','ఆకాశం','ఆశయం','ప్రయాణం','నవోదయం','పరిచయం','కరుణ'];
     const wordGuesses = [];
     function initWord() {
-      const lang = safeGet('sitecraft-word-lang', 'en') === 'te' ? 'te' : 'en';
+      const lang = 'en';
       word = {lang:lang, attempts:[], over:false, won:false, guess:'', day:dateKey()};
       const pool = lang === 'te' ? teluguWords : englishWords;
       const rng = seeded(dayNumber() + (lang === 'te' ? 271 : 0));
@@ -395,7 +395,6 @@
         }).join('') + '</div>';
       }
       view.innerHTML = commonHead('DAILY WORD CHALLENGE · ' + (word.lang === 'te' ? 'తెలుగు' : 'ENGLISH'), 'Find today’s word.', '↻ New day') +
-        '<div class="sc-extra-toggle"><button type="button" data-word-lang="en" aria-pressed="' + (word.lang === 'en') + '">English</button><button type="button" data-word-lang="te" aria-pressed="' + (word.lang === 'te') + '">తెలుగు</button></div>' +
         '<p class="sc-extra-status sc-extra-center" data-word-status>' + esc(message) + '</p>' +
         rows +
         '<input class="sc-extra-word-input" data-word-input type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="' + (word.lang === 'te' ? 32 : 5) + '" placeholder="' + (word.lang === 'te' ? 'తెలుగు పదం టైప్ చేయండి' : 'TYPE 5 LETTERS') + '"' + (word.over ? ' disabled' : '') + '>' +
@@ -770,7 +769,6 @@
       const stats = typingStats();
       const progress = Math.max(0,Math.min(100,(typing.seconds/60)*100));
       view.innerHTML = commonHead('TYPING SPEED TEST · 60 SECONDS', 'How fast and accurately can you type?', '↻ Restart test') +
-        '<div class="sc-extra-toggle"><button type="button" data-typing-lang="en" aria-pressed="' + (typing.lang==='en') + '">English</button><button type="button" data-typing-lang="te" aria-pressed="' + (typing.lang==='te') + '">తెలుగు</button></div>' +
         '<p class="sc-extra-status sc-extra-center" data-typing-status>' + (typing.done?'Time is up! Your result is ready.':typing.started?'Keep going — the clock is running.':'The 60-second timer starts with your first keystroke.') + '</p>' +
         '<div class="sc-extra-timer"><div><span>TIME REMAINING</span><strong data-typing-time>' + typing.seconds + 's</strong></div><div class="sc-extra-timer-track"><i data-typing-progress style="width:' + progress + '%"></i></div></div>' +
         '<div class="sc-extra-stats"><span>Speed<strong data-typing-wpm>' + typing.wpm + ' WPM</strong></span><span>Accuracy<strong data-typing-accuracy>' + typing.accuracy + '%</strong></span><span>Best<strong>' + (typing.done ? best('typing-'+typing.lang,typing.wpm) : (Number(safeGet('sitecraft-game-best-typing-'+typing.lang, 0)) || 0)) + ' WPM</strong></span><span>Sentences<strong>' + typing.sentenceCount + ' unique</strong></span></div>' +
