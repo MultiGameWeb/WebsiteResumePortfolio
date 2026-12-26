@@ -19,8 +19,10 @@
     #gameMount .sc-pg-panel{min-height:450px}
     .loadError{padding:28px;border:1px solid rgba(255,255,255,.14);border-radius:16px;background:#1c1a29;color:#eee8f7;text-align:center}
     .cricket-game-frame{display:block;width:100%;height:calc(100dvh - 105px);min-height:0;max-height:calc(100dvh - 70px);border:0;border-radius:14px;background:#0b1622}
-    body.mini-game-mode{height:100dvh;min-height:0;overflow:hidden}
-    body.mini-game-mode #playerPage{height:100dvh;display:flex;flex-direction:column;padding:8px clamp(10px,3vw,24px)}
+    body.mini-game-mode{height:100dvh;min-height:0;overflow:hidden;display:flex;flex-direction:column}
+    body.mini-game-mode #sitecraftGlobalNav{flex:0 0 auto}
+    @media(max-height:520px){body.mini-game-mode #sitecraftGlobalNav{display:none}}
+    body.mini-game-mode #playerPage{flex:1;height:auto;min-height:0;display:flex;flex-direction:column;padding:8px clamp(10px,3vw,24px)}
     body.mini-game-mode .playerTop{flex:0 0 auto;margin:0 0 8px;padding:3px 2px}
     body.mini-game-mode #gameMount{flex:1;min-height:0}
     .mini-game-frame{display:block;width:100%;height:100%;min-height:0;max-height:100%;border:0;border-radius:14px;background:#10131f}
@@ -54,7 +56,7 @@
         word:'Daily Word','daily-connections':'Daily Connections',typing:'Typing Test',
         'arrow-escape':'Arrow Escape',connect:'Connect Four','brick-breaker':'Brick Breaker',
         blocks:'Block Puzzle','n-queens':'N-Queens',memory:'Memory Match',
-        ttt:'Tic-Tac-Toe',rps:'Rock Paper Scissors','cricket-super-over-pro':'Cricket Super Over Pro','cricket-3d':'Cricket 3D — 2 Overs','water-sort':'Water Sort Puzzle','carrom-clash':'Carrom Clash','chess-master':'Chess Master','ludo':'Ludo vs Computer','hashi-bridges':'Hashi — Bridges Puzzle','maze-escape':'Maze Escape'
+        'turbo-racing':'Turbo Racing 3D','tank-arena':'Tank Arena 3D',ttt:'Tic-Tac-Toe',rps:'Rock Paper Scissors','cricket-super-over-pro':'Cricket Super Over Pro','cricket-3d':'Cricket 3D — 2 Overs','water-sort':'Water Sort Puzzle','carrom-clash':'Carrom Clash','chess-master':'Chess Master','ludo':'Ludo vs Computer','hashi-bridges':'Hashi — Bridges Puzzle','maze-escape':'Maze Escape'
       };
       const baseGames=new Set(['snake','memory','ttt','rps']);
       function showError(message){
@@ -66,9 +68,9 @@
         document.title=labels[gameId]+' | SiteCraft Games';
         document.getElementById('playerTitle').textContent=labels[gameId];
         const root=document.getElementById('gameMount');
-        if(['water-sort','carrom-clash','chess-master','ludo','hashi-bridges','maze-escape'].includes(gameId)){
+        if(['water-sort','carrom-clash','chess-master','ludo','hashi-bridges','maze-escape','turbo-racing','tank-arena'].includes(gameId)){
           document.body.classList.add('mini-game-mode');
-          const gameFiles={'water-sort':'games/water-sort-puzzle.html','carrom-clash':'games/carrom-clash.html','chess-master':'games/chess-master.html','ludo':'games/ludo-vs-computer.html','hashi-bridges':'games/hashi-bridges.html','maze-escape':'games/maze-escape.html'};
+          const gameFiles={'tank-arena':'games/tank-arena-3d.html','turbo-racing':'games/turbo-racing-3d.html','water-sort':'games/water-sort-puzzle.html','carrom-clash':'games/carrom-clash.html','chess-master':'games/chess-master.html','ludo':'games/ludo-vs-computer.html','hashi-bridges':'games/hashi-bridges.html','maze-escape':'games/maze-escape.html'};
           const frame=document.createElement('iframe');
           frame.className='mini-game-frame';
           frame.src=gameFiles[gameId];
@@ -123,6 +125,11 @@
           const fullBtn=document.getElementById('playerFullscreen');
           fullBtn.hidden=false;
           fullBtn.addEventListener('click',function(){
+            if(document.fullscreenElement===frame||document.webkitFullscreenElement===frame){
+              const exit=document.exitFullscreen||document.webkitExitFullscreen;
+              if(exit){const result=exit.call(document);if(result&&typeof result.catch==='function')result.catch(()=>{});}
+              return;
+            }
             const request=frame.requestFullscreen||frame.webkitRequestFullscreen;
             if(request){const result=request.call(frame);if(result&&typeof result.catch==='function')result.catch(()=>{});}
           });
