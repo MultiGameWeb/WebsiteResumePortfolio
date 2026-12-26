@@ -19,7 +19,13 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 #hpBox{left:10px;top:10px;width:min(210px,42vw)}
 .bar{height:11px;border-radius:99px;background:#ffffff22;overflow:hidden;margin-top:5px}
 #hpFill{height:100%;width:100%;background:linear-gradient(90deg,#22c55e,#a3e635)}
-#buffs{font-size:11px;font-weight:800;color:#ffd76a;margin-top:4px;min-height:14px}
+#status{display:flex;flex-wrap:wrap;column-gap:8px;align-items:center;margin-top:3px;min-height:16px}
+#lives{font-size:14px;line-height:1.1;color:#ff4d6d;letter-spacing:1px}
+#buffs{font-size:11px;font-weight:800;color:#ffd76a}
+#arrows{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+#arrows i{position:absolute;left:0;top:0;width:0;height:0;border:11px solid transparent;border-bottom:19px solid #ff3b3b;border-top:0;margin:-10px 0 0 -11px;filter:drop-shadow(0 0 3px #000c)}
+#arrows i.boss{border-bottom-color:#d946ef}
+#arrows i.hit{border-width:0 22px 30px;margin:-15px 0 0 -22px;border-bottom-color:#ffd000}
 #waveBox{left:50%;top:10px;transform:translateX(-50%);text-align:center;white-space:nowrap}
 #scoreBox{right:10px;top:10px;text-align:right;min-width:104px}
 #bestLine{font-size:11px;color:#ffd76a;font-weight:700}
@@ -76,7 +82,8 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 <div id="view"></div>
 
 <div id="hud" hidden>
-  <div class="hud box" id="hpBox"><div class="lbl">ARMOUR <span id="hpText"></span></div><div class="bar"><div id="hpFill"></div></div><div id="buffs"></div></div>
+  <div id="arrows" aria-hidden="true"></div>
+  <div class="hud box" id="hpBox"><div class="lbl">ARMOUR <span id="hpText"></span></div><div class="bar"><div id="hpFill"></div></div><div id="status"><span id="lives" aria-label="Lives"></span><span id="buffs"></span></div></div>
   <div class="hud box" id="waveBox"><div class="lbl" id="leftText">ENEMIES</div><div class="val" id="wave">WAVE 1</div></div>
   <div class="hud box" id="scoreBox"><div class="lbl">SCORE</div><div class="val" id="score">0</div><div id="bestLine">Best 0</div></div>
   <canvas class="hud" id="radar" width="240" height="240" aria-label="Radar"></canvas>
@@ -92,7 +99,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 </div>
 
 <div id="touch" hidden>
-  <div class="hud" id="stickHint">Push the stick to drive</div>
+  <div class="hud" id="stickHint">Left: drive · swipe right side: look around</div>
   <div id="stick"><b style="transform:translateY(-52px)">▲</b><b style="transform:translateY(52px)">▼</b><b style="transform:translateX(-52px)">◀</b><b style="transform:translateX(52px)">▶</b><div id="knob"></div></div>
   <button id="fireBtn" type="button">FIRE</button>
 </div>
@@ -100,12 +107,12 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 <div class="overlay" id="menu">
   <div class="panel">
     <h1>TANK ARENA 3D</h1>
-    <p class="sub">Survive wave after wave. Pick an upgrade after each one. A boss arrives every 5th wave.</p>
+    <p class="sub">3 lives. Waves bring more attackers to a bigger battlefield. Pick an upgrade after each one; a boss arrives every 5th wave.</p>
     <div class="lbl">BATTLEFIELD</div><div class="row" id="mapRow"></div>
     <div class="lbl">DIFFICULTY</div><div class="row" id="diffRow"></div>
     <div class="lbl">VIEW</div><div class="row" id="viewRow"></div>
     <button class="go" id="startBtn" type="button">💥 START BATTLE</button>
-    <p class="help">3D view: ↑/W forward · ↓/S back · ←→/AD turn. Top view: the keys move the tank that way. Mouse aims · click or Space fires · + − or the wheel zooms · C view · P pause · M sound<br>Phone: push the round stick to drive, hold FIRE to shoot. Without a mouse the turret aims by itself. Slide the side bar up to zoom in, down to zoom out.</p>
+    <p class="help">3D view: ↑/W forward · ↓/S back · ←→/AD turn. Top view: the keys move the tank that way. Mouse aims · click or Space fires · right-drag or Q/E looks around · + − or the wheel zooms · C view · P pause · M sound<br>Phone: push the round stick on the left to drive, swipe on the right to look around, hold FIRE to shoot. Red arrows show where attackers are. Without a mouse the turret aims by itself. Slide the side bar up to zoom in, down to zoom out.</p>
   </div>
 </div>
 
@@ -149,7 +156,11 @@ const store={
 };
 
 /* ---------- Game data ---------- */
-const HALF=60, CELL=4, GRID=HALF*2/CELL, DT=1/60;
+const CELL=4, DT=1/60, MAXGRID=54, MAXLIVES=5;
+// Half the width of the arena. It grows as the waves go on.
+let HALF=60, GRID=HALF*2/CELL;
+const sizeFor=w=>w>=8?108:w>=5?92:w>=3?76:60;
+function setSize(half){HALF=half;GRID=half*2/CELL;}
 const MAPS={
   village:{name:'🌳 Village',sky:['#3f82d8','#cfe6fb'],ground:'#6c9c43',speck:'#8dbb56',path:'#bb9d6d',wall:0x9a9da6,house:[0xf4ead5,0xe9c29c,0xd3dde8],roof:[0xc0392b,0xd35400,0x6c4a8a],leaf:[0x3d7a31,0x5b9b3b],trees:'round',rock:0x8f8c86,mount:['#4d7c46','#79846f','#f4f8fd'],sun:0xfff2d8,sunPower:.75,hemi:.5},
   desert:{name:'🏜️ Desert',sky:['#5a93d8','#f4dcb0'],ground:'#cc9d55',speck:'#a57a39',path:'#e2bd80',wall:0x9b6c42,house:[0xdcab70,0xc98f55,0xe6c08a],roof:[0x9a6b3f,0x8a5a33],flat:true,leaf:[0x4f8a45,0x66a152],trees:'cactus',rock:0xa56f42,mount:['#b9814b','#9d6238','#dcae7a'],sun:0xfff0d0,sunPower:.72,hemi:.5},
@@ -214,7 +225,7 @@ const lambert=(color,extra)=>new THREE.MeshLambertMaterial(Object.assign({color:
 const softDot=canvasTexture(64,g=>{const r=g.createRadialGradient(32,32,2,32,32,31);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,64,64);});
 
 /* ---------- World ---------- */
-let skyDome=null,scene=null,sun=null,blocks=[],flow=new Int16Array(GRID*GRID),blocked=new Uint8Array(GRID*GRID);
+let skyDome=null,scene=null,sun=null,blocks=[],flow=new Int16Array(MAXGRID*MAXGRID),blocked=new Uint8Array(MAXGRID*MAXGRID);
 function disposeScene(){
   if(!scene)return;
   scene.traverse(o=>{
@@ -417,7 +428,7 @@ function scatterOutside(kit,def,rnd){
   const crown=new THREE.InstancedMesh(cactus?kit.post:pine?kit.cone:kit.leafBall,kit.leaves[0],count);
   let n=0;
   while(n<count){
-    const a=rnd()*Math.PI*2,r=HALF+8+rnd()*rnd()*135,x=Math.cos(a)*r,z=Math.sin(a)*r;
+    const a=rnd()*Math.PI*2,r=HALF+8+rnd()*rnd()*125,x=Math.cos(a)*r,z=Math.sin(a)*r;
     if(Math.abs(x)<HALF+7&&Math.abs(z)<HALF+7)continue;
     const size=.9+rnd()*.9;
     dummy.rotation.set(0,rnd()*6.3,0);
@@ -446,8 +457,9 @@ function scatterOutside(kit,def,rnd){
     const built=bake(made.group,false);built.position.set(x,0,z);built.rotation.y=Math.atan2(-x,-z);scene.add(built);
   }
   // Grass, flowers or pebbles inside the arena. They do not block anything.
-  const tufts=new THREE.InstancedMesh(def.trees==='round'?kit.cone:kit.stone,def.trees==='round'?kit.leaves[1]:kit.rock,420);
-  for(let i=0;i<420;i++){
+  const tuftCount=Math.min(1000,Math.round(420*HALF*HALF/3600));
+  const tufts=new THREE.InstancedMesh(def.trees==='round'?kit.cone:kit.stone,def.trees==='round'?kit.leaves[1]:kit.rock,tuftCount);
+  for(let i=0;i<tuftCount;i++){
     const size=.12+rnd()*.22;
     dummy.position.set((rnd()-.5)*(HALF*2-4),size,(rnd()-.5)*(HALF*2-4));
     dummy.rotation.set(0,rnd()*6.3,0);dummy.scale.set(size*1.4,def.trees==='round'?size*3:size,size*1.4);dummy.updateMatrix();tufts.setMatrixAt(i,dummy.matrix);
@@ -462,7 +474,7 @@ function scatterOutside(kit,def,rnd){
   }
 }
 function buildWorld(){
-  const def=MAPS[settings.map],rnd=seeded({village:41,desert:11,snow:23,night:57}[settings.map]);
+  const seed={village:41,desert:11,snow:23,night:57}[settings.map],def=MAPS[settings.map],rnd=seeded(seed);
   disposeScene();
   scene=new THREE.Scene();
   scene.fog=new THREE.Fog(def.sky[1],140,520);
@@ -480,7 +492,7 @@ function buildWorld(){
     const r=seeded(5);
     for(let i=0;i<260;i++){g.globalAlpha=.12+r()*.14;g.fillStyle=r()<.5?def.speck:'#000000';if(g.fillStyle==='#000000')g.globalAlpha*=.35;g.beginPath();g.ellipse(r()*s,r()*s,12+r()*50,8+r()*34,r()*3,0,7);g.fill();}
     // Two winding tracks cross the arena.
-    g.globalAlpha=.85;g.strokeStyle=def.path;g.lineCap='round';g.lineWidth=58;
+    g.globalAlpha=.85;g.strokeStyle=def.path;g.lineCap='round';g.lineWidth=58*60/HALF;
     g.beginPath();g.moveTo(-20,s*.52);g.bezierCurveTo(s*.3,s*.34,s*.62,s*.7,s+20,s*.46);g.stroke();
     g.beginPath();g.moveTo(s*.47,-20);g.bezierCurveTo(s*.62,s*.32,s*.36,s*.68,s*.53,s+20);g.stroke();
     g.fillStyle=def.speck;
@@ -502,24 +514,31 @@ function buildWorld(){
       strip.position.set(w[0],1.4,w[1]);scene.add(strip);
     }
   });
-  for(let v=-HALF-1;v<=HALF+1;v+=(HALF*2+2)/14){
+  for(let i=0,n=Math.round(HALF/4.3),v=-HALF-1;i<=n;i++,v+=(HALF*2+2)/n){
     [[v,-HALF-1],[v,HALF+1],[-HALF-1,v],[HALF+1,v]].forEach(([x,z])=>{mesh(edge,kit.box,wallMat,x,1,z,2.5,2,2.5);mesh(edge,kit.roofGeo,wallMat,x,2.35,z,2.8,.7,2.8);});
   }
   scene.add(bake(edge));
 
   // Cover: one thing at most per 16-unit tile, so there is always a way through.
+  // Each tile has its own seed, so what stood before stays put when the arena grows.
   blocks=[];
-  for(let tx=-48;tx<=48;tx+=16)for(let tz=-48;tz<=48;tz+=16){
-    if((tx===0&&tz===0)||rnd()>.62)continue;
-    if(rnd()<.3){
+  const reach=16*Math.floor((HALF-12)/16),quarters=[0,1,2,3].map(()=>new THREE.Group());
+  for(let tx=-reach;tx<=reach;tx+=16)for(let tz=-reach;tz<=reach;tz+=16){
+    const r=seeded(seed*100003+(tx+200)*401+tz+200);r();
+    const outer=Math.abs(tx)>48||Math.abs(tz)>48;
+    if((tx===0&&tz===0)||r()>(outer?.45:.62))continue;
+    if(r()<.3){
       addBlock(tx,tz,4,4,makeCover(kit,def),40);
     }else{
-      const w=rnd()<.6?8:4,d=w===8?(rnd()<.45?8:4):(rnd()<.45?8:4),kind=rnd();
+      const w=r()<.6?8:4,d=w===8?(r()<.45?8:4):(r()<.45?8:4),kind=r();
       // Houses need some width; narrow spots get trees or rocks.
-      const made=kind<.55&&w+d>=12?makeHouse(kit,def,w,d,rnd):kind<.8?makeGrove(kit,def,w,d,rnd):makeBoulders(kit,w,d,rnd);
-      addBlock(tx,tz,w,d,made,0);
+      const made=kind<.55&&w+d>=12?makeHouse(kit,def,w,d,r):kind<.8?makeGrove(kit,def,w,d,r):makeBoulders(kit,w,d,r);
+      // What cannot be broken is drawn together, a quarter of the arena at a time.
+      made.group.position.set(tx,0,tz);quarters[(tx>0?1:0)+(tz>0?2:0)].add(made.group);
+      blocks.push({x:tx,z:tz,hw:w/2,hd:d/2,h:made.h,mesh:null,hp:0,crate:false});
     }
   }
+  quarters.forEach(q=>{if(q.children.length)scene.add(bake(q));});
   scatterOutside(kit,def,rnd);
   buildMountains(def);
   rebuildBlocked();
@@ -551,7 +570,7 @@ function rebuildBlocked(){
   }
 }
 const cellOf=(x,z)=>clamp(Math.floor((z+HALF)/CELL),0,GRID-1)*GRID+clamp(Math.floor((x+HALF)/CELL),0,GRID-1);
-const queue=new Int16Array(GRID*GRID);
+const queue=new Int16Array(MAXGRID*MAXGRID);
 function buildFlow(){
   flow.fill(-1);
   const start=cellOf(player.x,player.z);
@@ -684,7 +703,7 @@ function makeTank(color,scale){
   if(MAPS[settings.map].night)paint.emissive.set(color).multiplyScalar(.35);
   const trim=new THREE.MeshPhongMaterial({color:new THREE.Color(color).multiplyScalar(.6).getHex(),shininess:30});
   const dark=lambert(0x22252e),steel=lambert(0x5d6472),lamp=new THREE.MeshBasicMaterial({color:0xfff2b0});
-  const add=(shape,material,parent)=>{const m=new THREE.Mesh(tankShapes[shape],material);m.castShadow=true;m.receiveShadow=true;parent.add(m);};
+  const add=(shape,material,parent)=>{const m=new THREE.Mesh(tankShapes[shape],material);m.castShadow=/Paint|gunDark|hullDark/.test(shape);m.receiveShadow=true;parent.add(m);};
   add('hullPaint',paint,hull);add('hullTrim',trim,hull);add('hullDark',dark,hull);add('hullSteel',steel,hull);add('lamps',lamp,hull);
   add('turretPaint',paint,turret);add('turretTrim',trim,turret);add('turretDark',dark,turret);
   add('gunDark',dark,barrel);add('gunTrim',trim,barrel);
@@ -804,6 +823,7 @@ function beep(freq,duration,volume){
 
 /* ---------- Input ---------- */
 let state='menu',isTouch=false,mouseAim=false,mouseDown=false,fireHeld=false,stickId=null,stickX=0,stickY=0;
+let lookId=null,lookX=0,lookYaw=0,lookWait=0;
 const keys={},pointer=new THREE.Vector2(),stickStart={x:0,y:0},stick={x:0,y:0};
 window.addEventListener('keydown',e=>{
   if(state==='menu'||state==='over')return;
@@ -821,7 +841,7 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>{keys[e.code]=false;});
 function releaseAll(){
   Object.keys(keys).forEach(k=>keys[k]=false);
-  mouseDown=false;fireHeld=false;stickId=null;stick.x=stick.y=0;
+  mouseDown=false;fireHeld=false;stickId=null;lookId=null;stick.x=stick.y=0;
   homeStick();$('fireBtn').classList.remove('on');
 }
 // The stick waits in the lower left corner, and jumps to wherever the thumb lands.
@@ -842,6 +862,10 @@ canvas.addEventListener('pointerdown',e=>{
   e.preventDefault();
   if(e.pointerType==='mouse'){
     if(e.button===0){aimAt(e);mouseDown=true;}
+    else if(e.button===2){lookId=e.pointerId;lookX=e.clientX;try{canvas.setPointerCapture(e.pointerId);}catch(_){}}
+  }else if(settings.view==='chase'&&lookId===null&&e.clientX>window.innerWidth*.55){
+    lookId=e.pointerId;lookX=e.clientX;
+    try{canvas.setPointerCapture(e.pointerId);}catch(_){}
   }else if(stickId===null){
     mouseAim=false;stickId=e.pointerId;$('stickHint').hidden=true;stickStart.x=e.clientX;stickStart.y=e.clientY;
     const s=$('stick');s.style.left=e.clientX+'px';s.style.top=e.clientY+'px';
@@ -850,6 +874,10 @@ canvas.addEventListener('pointerdown',e=>{
   }
 });
 canvas.addEventListener('pointermove',e=>{
+  if(e.pointerId===lookId){
+    lookYaw=wrapAngle(lookYaw-(e.clientX-lookX)*5/Math.max(320,window.innerWidth));lookX=e.clientX;lookWait=2.5;
+    return;
+  }
   if(e.pointerType==='mouse'){aimAt(e);return;}
   if(e.pointerId!==stickId)return;
   let dx=e.clientX-stickStart.x,dy=e.clientY-stickStart.y;
@@ -859,6 +887,7 @@ canvas.addEventListener('pointermove',e=>{
   stick.x=d<8?0:dx/max;stick.y=d<8?0:dy/max;
 });
 function endStick(e){
+  if(e.pointerId===lookId){lookId=null;if(e.pointerType==='mouse')return;}
   if(e.pointerType==='mouse'){mouseDown=false;return;}
   if(e.pointerId===stickId){stickId=null;stick.x=stick.y=0;homeStick();}
 }
@@ -898,22 +927,35 @@ const ray=new THREE.Raycaster(),aimPlane=new THREE.Plane(new THREE.Vector3(0,1,0
 
 function showBanner(text,seconds){$('banner').textContent=text;bannerTime=seconds;}
 function newBattle(){
-  buildWorld();buildEffects();
+  setSize(60);buildWorld();buildEffects();
+  lookYaw=0;hits=[];
   $('stickHint').hidden=false;
   enemies=[];shells=[];shellPool=[];drops=[];waiting=[];wave=0;score=0;kills=0;picked={};clock=0;
   best=store.get(bestKey(),0)||0;
-  const mesh=makeTank(0x16a34a,1);scene.add(mesh.root);
-  const bubble=new THREE.Mesh(new THREE.SphereGeometry(3.4,20,14),new THREE.MeshBasicMaterial({color:0x60a5fa,transparent:true,opacity:.22,depthWrite:false}));
-  bubble.position.y=1.4;bubble.visible=false;mesh.root.add(bubble);
-  player={x:0,z:0,radius:2.1,h:Math.PI,aim:Math.PI,hp:100,maxHp:100,speed:14,damage:30,reload:.48,cool:0,shots:1,pierce:0,regen:0,shield:0,rapid:0,mesh,bubble};
+  player={x:0,z:0,radius:2.1,h:Math.PI,aim:Math.PI,hp:100,maxHp:100,speed:14,damage:30,reload:.48,cool:0,shots:1,pierce:0,regen:0,shield:0,rapid:0,lives:3,down:0};
+  Object.assign(player,playerTank());
   startWave();
   updateCamera(1,true);
   placeTank(player);
 }
+// Builds the larger arena round the tank, which keeps its place, armour and upgrades.
+function playerTank(){
+  const mesh=makeTank(0x16a34a,1);scene.add(mesh.root);
+  const bubble=new THREE.Mesh(new THREE.SphereGeometry(3.4,20,14),new THREE.MeshBasicMaterial({color:0x60a5fa,transparent:true,opacity:.22,depthWrite:false}));
+  bubble.position.y=1.4;bubble.visible=false;mesh.root.add(bubble);
+  return {mesh,bubble};
+}
+function growArena(half){
+  setSize(half);buildWorld();buildEffects();
+  Object.assign(player,playerTank(),{mx:undefined,shotAt:undefined});
+  drops.forEach(d=>scene.add(d.group));
+  pushOut(player);placeTank(player);flowTimer=0;
+  updateCamera(1,true);
+}
 function startWave(){
   wave++;
   const diff=DIFFS[settings.diff];
-  const count=Math.round((3+wave*1.7)*diff.count);
+  const count=Math.round((4+wave*2.2)*diff.count);
   waiting=[];
   for(let i=0;i<count;i++){
     const r=Math.random();
@@ -924,7 +966,9 @@ function startWave(){
   }
   if(wave%5===0){waiting.splice(0,Math.min(3,waiting.length-2));waiting.unshift('boss');}
   spawnTimer=1;clearTimer=0;flowTimer=0;
-  showBanner(wave%5===0?'⚠ BOSS WAVE '+wave:'WAVE '+wave,1.8);
+  const grew=sizeFor(wave)>HALF;
+  if(grew)growArena(sizeFor(wave));
+  showBanner(wave%5===0?'⚠ BOSS WAVE '+wave:grew?'BIGGER AREA!':'WAVE '+wave,1.8);
   beep(330,.15);setTimeout(()=>beep(495,.25),170);
 }
 function spawnPoint(radius){
@@ -936,7 +980,7 @@ function spawnPoint(radius){
     const far=Math.hypot(x-player.x,z-player.z);
     const crowded=enemies.some(e=>Math.hypot(x-e.x,z-e.z)<e.radius+radius+2);
     if(crowded)continue;
-    if(far>34&&far<75)return {x,z};
+    if(far>34&&far<Math.max(75,HALF*1.2))return {x,z};
     if(far>bestD){bestD=far;best_={x,z};}
   }
   return best_;
@@ -1017,22 +1061,32 @@ function updateShells(dt){
         removeShell(i);
       }
     }else if(Math.hypot(s.x-player.x,s.z-player.z)<player.radius+.2){
-      hurt(s.damage);
+      hurt(s.damage,Math.atan2(-s.vx,-s.vz));
       puff(s.x,s.y,s.z,0xff6040,3,.25,true);
       removeShell(i);
     }
   }
 }
-function hurt(amount){
-  if(state!=='playing'||player.hp<=0)return;
+function hurt(amount,from){
+  if(state!=='playing'||player.hp<=0||player.down>0)return;
+  if(from!==undefined){
+    const same=hits.find(o=>Math.abs(wrapAngle(o.angle-from))<.5);
+    if(same){same.angle=from;same.life=.9;}else hits.push({angle:from,life:.9});
+  }
   if(player.shield>0){beep(700,.08);return;}
   player.hp-=amount;shake=Math.min(1.4,shake+.5);boom(.22,.2);
   if(player.hp<=0){
     player.hp=0;
     explode(player.x,player.z,3,0x16a34a);
     player.mesh.root.visible=false;
-    state='dying';overTimer=1.6;releaseAll();$('touch').hidden=true;
     if(score>best){best=score;store.set(bestKey(),best);}
+    player.lives--;
+    if(player.lives>0){
+      player.down=1.5;
+      showBanner(player.lives===1?'LAST LIFE!':player.lives+' LIVES LEFT',1.5);
+    }else{
+      state='dying';overTimer=1.6;releaseAll();$('touch').hidden=true;
+    }
   }
 }
 function destroyEnemy(e){
@@ -1044,17 +1098,25 @@ function destroyEnemy(e){
   explode(e.x,e.z,e.def.scale*1.7,e.def.color);
   score+=e.def.score;kills++;
   if(score>best){best=score;store.set(bestKey(),best);}
-  if(e.type==='boss'){showBanner('BOSS DOWN!',1.6);addDrop(e.x,e.z,'health');addDrop(e.x+3,e.z,'shield');}
+  if(e.type==='boss'){showBanner('BOSS DOWN!',1.6);addDrop(e.x,e.z,'health');addDrop(e.x+3,e.z,'shield');addDrop(e.x-3,e.z,'life');}
+  else if(Math.random()<.03)addDrop(e.x,e.z,'life');
   else if(Math.random()<.18)addDrop(e.x,e.z);
 }
-const DROPS={health:{color:0x4ade80},rapid:{color:0xfacc15},shield:{color:0x60a5fa}};
+const DROPS={health:{color:0x4ade80},rapid:{color:0xfacc15},shield:{color:0x60a5fa},life:{color:0xff3b6b}};
+function heartShape(){
+  const h=new THREE.Shape();
+  h.moveTo(0,-1.1);h.bezierCurveTo(-1.5,0,-1.3,1.1,-.6,1.1);h.bezierCurveTo(-.25,1.1,0,.85,0,.55);
+  h.bezierCurveTo(0,.85,.25,1.1,.6,1.1);h.bezierCurveTo(1.3,1.1,1.5,0,0,-1.1);
+  const g=new THREE.ExtrudeGeometry(h,{depth:.4,bevelEnabled:true,bevelThickness:.15,bevelSize:.12,bevelSegments:2});
+  g.translate(0,0,-.2);return g;
+}
 function addDrop(x,z,kind){
   const k=kind||(Math.random()<.5?'health':Math.random()<.5?'rapid':'shield');
   const group=new THREE.Group();
-  const core=new THREE.Mesh(new THREE.OctahedronGeometry(1),new THREE.MeshBasicMaterial({color:DROPS[k].color}));
+  const core=new THREE.Mesh(k==='life'?heartShape():new THREE.OctahedronGeometry(1),new THREE.MeshBasicMaterial({color:DROPS[k].color}));
   const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:softDot,color:DROPS[k].color,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
   glow.scale.set(5,5,1);group.add(core,glow);
-  const d={kind:k,x:clamp(x,-HALF+3,HALF-3),z:clamp(z,-HALF+3,HALF-3),radius:1.2,life:14,group};
+  const d={kind:k,x:clamp(x,-HALF+3,HALF-3),z:clamp(z,-HALF+3,HALF-3),radius:1.2,life:k==='life'?22:14,group};
   pushOut(d);group.position.set(d.x,1.6,d.z);scene.add(group);drops.push(d);
 }
 function updateDrops(dt){
@@ -1064,7 +1126,8 @@ function updateDrops(dt){
     d.group.visible=d.life>3||(d.life*6|0)%2===0;
     const got=Math.hypot(d.x-player.x,d.z-player.z)<player.radius+1.4;
     if(got){
-      if(d.kind==='health'){player.hp=Math.min(player.maxHp,player.hp+30);showBanner('+30 ARMOUR',.9);}
+      if(d.kind==='life'){gainLife();}
+      else if(d.kind==='health'){player.hp=Math.min(player.maxHp,player.hp+30);showBanner('+30 ARMOUR',.9);}
       else if(d.kind==='rapid'){player.rapid=8;showBanner('RAPID FIRE',.9);}
       else{player.shield=6;showBanner('SHIELD',.9);}
       beep(880,.1);setTimeout(()=>beep(1320,.14),80);
@@ -1076,6 +1139,10 @@ function updateDrops(dt){
     }
   }
 }
+function gainLife(){
+  if(player.lives<MAXLIVES){player.lives++;showBanner('+1 LIFE ❤',1.2);}
+  else{player.hp=player.maxHp;showBanner('FULL ARMOUR',.9);}
+}
 function nearestTarget(){
   let pick=null,bestD=1e9;
   for(const e of enemies){
@@ -1086,6 +1153,12 @@ function nearestTarget(){
 }
 function updatePlayer(dt){
   const p=player,k=c=>keys[c]?1:0;
+  if(p.down>0){
+    // A short wait, then back with full armour and a shield.
+    p.down-=dt;
+    if(p.down<=0){p.hp=p.maxHp;p.shield=4;p.mesh.root.visible=true;beep(660,.2);}
+    p.vx=p.vz=0;placeTank(p);return;
+  }
   const right=Math.max(k('KeyD'),k('ArrowRight')),left=Math.max(k('KeyA'),k('ArrowLeft'));
   const down=Math.max(k('KeyS'),k('ArrowDown')),up=Math.max(k('KeyW'),k('ArrowUp'));
   let moving=false;
@@ -1158,7 +1231,7 @@ function updateEnemy(e,dt){
   const aimAngle=Math.atan2(dx+(player.vx||0)*flight,dz+(player.vz||0)*flight);
   e.aim=turnToward(e.aim,sees?aimAngle:e.h,2.8*dt);
   e.cool-=dt;
-  if(sees&&dist<46&&e.cool<=0&&Math.abs(wrapAngle(aimAngle-e.aim))<.14){
+  if(sees&&dist<46&&e.cool<=0&&!(player.down>0)&&Math.abs(wrapAngle(aimAngle-e.aim))<.14){
     // Later waves reload faster and hit harder.
     const late=(wave-1)*diff.grow;
     e.cool=def.reload*diff.reload*Math.max(.6,1-late*.03)*(.85+Math.random()*.3);
@@ -1222,9 +1295,9 @@ function step(dt){
   updatePlayer(dt);
   player.vx=(player.x-px)/dt;player.vz=(player.z-pz)/dt;
   spawnTimer-=dt;
-  if(waiting.length&&enemies.length<Math.min(11,4+Math.ceil(wave/2))&&spawnTimer<=0){
+  if(waiting.length&&enemies.length<Math.min(PHONE?13:16,4+wave)&&spawnTimer<=0){
     if(spawnEnemy(waiting[0]))waiting.shift();
-    spawnTimer=.9;
+    spawnTimer=Math.max(.45,.95-wave*.05);
   }
   for(const e of enemies)updateEnemy(e,dt);
   separate();
@@ -1233,7 +1306,13 @@ function step(dt){
   updateDrops(dt);
   if(!waiting.length&&!enemies.length){
     clearTimer+=dt;
-    if(clearTimer===dt){score+=wave*50;player.hp=Math.min(player.maxHp,player.hp+10);if(score>best){best=score;store.set(bestKey(),best);}showBanner('WAVE CLEARED!',1.2);}
+    if(clearTimer===dt){
+      score+=wave*50;if(!(player.down>0))player.hp=Math.min(player.maxHp,player.hp+10);
+      if(score>best){best=score;store.set(bestKey(),best);}
+      showBanner('WAVE CLEARED!',1.2);
+      // Every third wave earns another life.
+      if(wave%3===0)gainLife();
+    }
     if(clearTimer>1.3){
       for(let i=shells.length-1;i>=0;i--)removeShell(i);
       offerUpgrades();
@@ -1248,14 +1327,18 @@ function updateCamera(dt,snap){
   const k=snap?1:1-Math.exp(-6*dt);
   const tall=Math.max(0,1-camera.aspect);
   camZoom=snap?settings.zoom:camZoom+(settings.zoom-camZoom)*(1-Math.exp(-9*dt));
+  const turning=(keys.KeyE?1:0)-(keys.KeyQ?1:0);
+  if(turning){lookYaw=wrapAngle(lookYaw-turning*2.6*dt);lookWait=2.5;}
+  else if(lookId===null){if(lookWait>0)lookWait-=dt;else lookYaw*=Math.exp(-3*dt);}
   // How far off the camera sits: 1 at the usual zoom (.7), further below it, closer above.
-  const far=camZoom<.7?Math.pow(2.4,(.7-camZoom)/.7):Math.pow(.55,(camZoom-.7)/.3);
-  const span=Math.round(42*clamp(far*.85,1,1.9));
+  const far=camZoom<.7?Math.pow(4,(.7-camZoom)/.7):Math.pow(.55,(camZoom-.7)/.3);
+  const span=Math.round(42*clamp(far*.85,1,2.6));
+  scene.fog.near=140+Math.max(0,far-1)*90;scene.fog.far=520+Math.max(0,far-1)*90;
   if(sun.shadow.camera.right!==span){Object.assign(sun.shadow.camera,{left:-span,right:span,top:span,bottom:-span});sun.shadow.camera.updateProjectionMatrix();}
   const jx=(Math.random()-.5)*shake,jz=(Math.random()-.5)*shake;
   if(settings.view==='chase'){
     camYaw=snap?player.h:camYaw+wrapAngle(player.h-camYaw)*(1-Math.exp(-5*dt));
-    const sin=Math.sin(camYaw),cos=Math.cos(camYaw);
+    const sin=Math.sin(camYaw+lookYaw),cos=Math.cos(camYaw+lookYaw);
     let back=(17+tall*10)*far,height=(9+tall*7)*far*(1+Math.max(0,far-1)*.2);
     // Climb above a house or a tree that would hide the tank.
     const hidden=hidesTank(player.x-sin*back,height,player.z-cos*back);
@@ -1271,8 +1354,9 @@ function updateCamera(dt,snap){
     // Close up the view follows right to the walls; far off it stays nearer the middle.
     const edge=far<1?far*far*far:1+(far-1)*2;
     camFocus.y=0;
-    camFocus.x+=(clamp(player.x,-HALF+14*edge,HALF-14*edge)-camFocus.x)*k;
-    camFocus.z+=(clamp(player.z,-HALF+10*edge,HALF-6*edge)-camFocus.z)*k;
+    const side=Math.max(0,HALF-14*edge),north=Math.max(0,HALF-10*edge),south=Math.max(0,HALF-6*edge);
+    camFocus.x+=(clamp(player.x,-side,side)-camFocus.x)*k;
+    camFocus.z+=(clamp(player.z,-north,south)-camFocus.z)*k;
     camera.position.set(camFocus.x+jx,height,camFocus.z+back+jz);
     camera.lookAt(camFocus.x+jx,0,camFocus.z-2+jz);
   }
@@ -1285,8 +1369,45 @@ function nextView(){
   [...$('viewRow').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(['chase','top'][i]===settings.view)));
   if(player&&state!=='menu')updateCamera(1,true);
 }
+// Red arrows round the edge point to attackers that are out of sight;
+// a yellow one shows where a hit came from.
+let hits=[];
+const arrowPool=[],spot=new THREE.Vector3();
+function updateArrows(dt){
+  const w=window.innerWidth,h=window.innerHeight,short=h<=480;
+  const left=24,right=w-62,top=short?74:104,bottom=h-26;
+  const cx=w/2,cy=(top+bottom)/2,facing=settings.view==='chase'?camYaw+lookYaw:Math.PI;
+  let used=0;
+  const place=(angle,kind,size,fade)=>{
+    let el=arrowPool[used];
+    if(!el){el=document.createElement('i');$('arrows').appendChild(el);arrowPool.push(el);}
+    used++;
+    const rel=wrapAngle(angle-facing),sx=-Math.sin(rel),up=Math.cos(rel);
+    const t=Math.min((sx>0?right-cx:cx-left)/Math.max(.001,Math.abs(sx)),(bottom-top)/2/Math.max(.001,Math.abs(up)));
+    el.hidden=false;el.className=kind;el.style.opacity=fade;
+    const x=cx+sx*t;let y=cy-up*t;
+    // Stay clear of the stick and the FIRE button in the bottom corners.
+    if(isTouch&&(x<165||x>w-120))y=Math.min(y,h-(short?170:190));
+    el.style.transform='translate('+Math.round(x)+'px,'+Math.round(y)+'px) rotate('+Math.atan2(sx,up).toFixed(3)+'rad) scale('+size.toFixed(2)+')';
+  };
+  if(state==='playing'){
+    for(const e of enemies){
+      spot.set(e.x,1.5,e.z).project(camera);
+      if(spot.z<1&&Math.abs(spot.x)<.95&&Math.abs(spot.y)<.95)continue;
+      const d=Math.hypot(e.x-player.x,e.z-player.z),near=clamp(1-(d-20)/80,0,1);
+      place(Math.atan2(e.x-player.x,e.z-player.z),e.type==='boss'?'boss':'',(e.type==='boss'?1.25:.75)+near*.45,.6+near*.4);
+    }
+    for(let i=hits.length-1;i>=0;i--){
+      hits[i].life-=dt;
+      if(hits[i].life<=0){hits.splice(i,1);continue;}
+      place(hits[i].angle,'hit',1,Math.min(1,hits[i].life*2));
+    }
+  }
+  for(let i=used;i<arrowPool.length;i++)arrowPool[i].hidden=true;
+}
 function updateHud(){
   const p=player;
+  $('lives').textContent='❤'.repeat(Math.max(0,p.lives));
   $('hpText').textContent=Math.ceil(p.hp)+' / '+p.maxHp;
   const ratio=p.hp/p.maxHp;
   $('hpFill').style.width=ratio*100+'%';
@@ -1298,7 +1419,7 @@ function updateHud(){
   $('bestLine').textContent='Best '+best;
   const g=$('radar').getContext('2d'),s=236/(HALF*2),at=v=>120+v*s;
   g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,240,240);
-  if(settings.view==='chase'){g.translate(120,120);g.rotate(p.h+Math.PI);g.scale(.72,.72);g.translate(-120,-120);}
+  if(settings.view==='chase'){g.translate(120,120);g.rotate(camYaw+lookYaw+Math.PI);g.scale(.72,.72);g.translate(-120,-120);}
   g.strokeStyle='#ffffff55';g.lineWidth=2;g.strokeRect(at(-HALF),at(-HALF),HALF*2*s,HALF*2*s);
   g.fillStyle='#ffffff40';for(const b of blocks)g.fillRect(at(b.x-b.hw),at(b.z-b.hd),b.hw*2*s,b.hd*2*s);
   for(const d of drops){g.fillStyle='#'+DROPS[d.kind].color.toString(16).padStart(6,'0');g.fillRect(at(d.x)-3,at(d.z)-3,6,6);}
@@ -1318,6 +1439,7 @@ function frame(now){
       const steps=Math.max(1,Math.ceil(elapsed/DT-.2));
       for(let i=0;i<steps&&(state==='playing'||state==='dying');i++)step(elapsed/steps);
       updateCamera(elapsed);
+      updateArrows(elapsed);
       hudTimer+=elapsed;
       if(hudTimer>=.05){hudTimer=0;updateHud();}
     }
@@ -1348,6 +1470,7 @@ function togglePause(){
 }
 function toMenu(){
   state='menu';releaseAll();
+  if(HALF!==60){setSize(60);buildWorld();}
   $('hud').hidden=true;$('touch').hidden=true;$('banner').textContent='';show('menu');
 }
 function toggleMute(){settings.muted=!settings.muted;saveSettings();$('muteBtn').textContent=settings.muted?'🔇':'🔊';}
