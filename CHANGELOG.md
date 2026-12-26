@@ -304,3 +304,6 @@ The old "Rs 1,999, 10,000 replies included" and "Rs 599 per 10,000 replies" are 
 - New "Character" choice for kids' videos: Person (default), Parrot, Dog, Cat, Lion, Elephant, Monkey, Rabbit, Cow. The AI acts the animal while saying the script's words; these are not real animal sounds. A character replaces the Age choice and works with styles, accents and Female/Male.
 - Uses the stronger voice engine, so words count 1.5 each (2 from 2027), like other acting voices.
 - Not heard with real audio yet.
+
+## PDF tools: the rupee sign no longer turns into "?"
+- Text → PDF, watermark and text added in the PDF editor drew "₹" as "?" because the built-in Latin font does not have it. It is now drawn with the Noto Sans Devanagari font that is already on the site.
