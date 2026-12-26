@@ -50,10 +50,10 @@
 
   // Words charged: the stronger voice engine (acting styles, accents, ages) uses more words per word, plain styles
   // in Indian languages (Sarvam) use 1. The server decides; this estimate follows the same rule.
-  function rateFor(text, style, age, dialect) {
+  function rateFor(text, style, age, dialect, character = selected('character')) {
     const m = state.config.multipliers || { flash: 1.5, lite: 1 };
     const acting = Boolean(state.config.styles.find((item) => item.id === style)?.acting);
-    if (acting || (age && age !== 'adult') || (dialect && dialect !== 'none')) return m.flash;
+    if (acting || (character && character !== 'none') || (age && age !== 'adult') || (dialect && dialect !== 'none')) return m.flash;
     const indic = (String(text).match(/[\u0900-\u0d7f]/g) || []).length;
     const latin = (String(text).match(/[A-Za-z]/g) || []).length;
     return indic > latin ? 1 : m.lite;
@@ -264,7 +264,7 @@
   async function saveJob(job) {
     try {
       await idbSet('job', {
-        savedAt: Date.now(), fullText: job.fullText, base: job.base, style: job.style, voice: job.voice, age: job.age, intensity: job.intensity, dialect: job.dialect,
+        savedAt: Date.now(), fullText: job.fullText, base: job.base, style: job.style, voice: job.voice, age: job.age, character: job.character, intensity: job.intensity, dialect: job.dialect,
         parts: job.parts.map((p) => ({ text: p.text, words: p.words, fileName: p.fileName, done: p.done, blob: p.blob || null })),
       });
     } catch { /* private mode or storage full: the job still works, it just is not kept */ }
@@ -291,6 +291,8 @@
     if (styleInput) styleInput.checked = true;
     const voiceInput = document.querySelector(`input[name="voice"][value="${job.voice}"]`);
     if (voiceInput) voiceInput.checked = true;
+    const characterInput = document.querySelector(`input[name="character"][value="${job.character || 'none'}"]`);
+    if (characterInput) characterInput.checked = true;
     const ageInput = document.querySelector(`input[name="age"][value="${job.age || 'adult'}"]`);
     if (ageInput) ageInput.checked = true;
     const intensityInput = document.querySelector(`input[name="intensity"][value="${selected('intensity') || 'natural'}"]`);
@@ -387,7 +389,7 @@
     try {
       response = await fetch(API + 'generate', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: state.token, text: part.text, style: job.style, voice: job.voice, age: job.age, intensity: job.intensity, dialect: job.dialect }),
+        body: JSON.stringify({ token: state.token, text: part.text, style: job.style, voice: job.voice, age: job.age, character: job.character, intensity: job.intensity, dialect: job.dialect }),
       });
     } catch {
       throw Object.assign(new Error('Could not reach the server.'), { code: 'NETWORK' });
@@ -523,7 +525,7 @@
     }
     const job = {
       fullText: text, base,
-      style, voice: selected('voice'), age: selected('age'), intensity, dialect: $('#dialect').value,
+      style, voice: selected('voice'), age: selected('age'), character: selected('character'), intensity, dialect: $('#dialect').value,
       parts: texts.map((t, i) => ({ text: t, words: cost(t, style), done: false, fileName: texts.length > 1 ? `${base}-${i + 1}.wav` : `${base}.wav` })),
       rows: [],
     };
@@ -730,7 +732,7 @@
 
   $('#script').addEventListener('input', updateCount);
   $('#generateBtn').addEventListener('click', generate);
-  for (const selector of ['#styles', '#ages', '#dialect']) $(selector).addEventListener('change', updateCount);
+  for (const selector of ['#styles', '#characters', '#ages', '#dialect']) $(selector).addEventListener('change', updateCount);
   $('#stopBtn').addEventListener('click', () => { state.stop = true; status('Stopping after this part…'); });
   $('#continueBtn').addEventListener('click', () => { if (state.job && !state.running) { state.job.parts.forEach((p) => { p.retries = 0; }); runJob(state.job); } });
   $('#downloadAll').addEventListener('click', downloadAll);
