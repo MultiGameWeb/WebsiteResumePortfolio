@@ -299,3 +299,8 @@ The old "Rs 1,999, 10,000 replies included" and "Rs 599 per 10,000 replies" are 
 - A page published after the payment (when the setup is finished later) now gets the paid term, not the default year. Admin "Mark as paid" uses the same rules, and a renewal adds to the time already paid.
 - New: `botcraft-pay.js`, table `botcraft_payments`, `RAZORPAY_WEBHOOK_SECRET`. Setup steps in `docs/BOTCRAFT_PRICING.md`.
 - Checked: 18 payment checks with Razorpay stubbed, the full suite, and a browser run of the owner page with a stubbed payment window. Not tried against real Razorpay.
+
+## Text to Voice: talking cartoon animals
+- New "Character" choice for kids' videos: Person (default), Parrot, Dog, Cat, Lion, Elephant, Monkey, Rabbit, Cow. The AI acts the animal while saying the script's words; these are not real animal sounds. A character replaces the Age choice and works with styles, accents and Female/Male.
+- Uses the stronger voice engine, so words count 1.5 each (2 from 2027), like other acting voices.
+- Not heard with real audio yet.

@@ -313,6 +313,22 @@ const VOICES = {
   sarvam: { female: "priya", male: "shubh" }
 };
 
+// Talking cartoon animals for kids' videos. These are acted character voices that speak the words of the script, not
+// recordings of real animal sounds. Gemini only; a character replaces the Female/Male description and the age.
+const animal = (label, emoji, female, male, how) => ({ label, emoji, voices: { female, male }, how });
+export const CHARACTERS = {
+  none: animal("Person", "🧑", "", "", ""),
+  parrot: animal("Parrot", "🦜", "Zephyr", "Puck", "a chatty cartoon parrot: very high, squawky and nasal, quick and playful, sometimes repeating a word the way a parrot does"),
+  dog: animal("Dog", "🐶", "Aoede", "Fenrir", "a happy cartoon puppy dog: eager, bouncy and excited, a little breathless, with a bright friendly bark in the voice"),
+  cat: animal("Cat", "🐱", "Leda", "Zubenelgenubi", "a cute cartoon cat: soft, smooth and a bit sly, drawing out vowels with a purring, meowing lilt"),
+  lion: animal("Lion", "🦁", "Gacrux", "Algenib", "a big cartoon lion king: very deep, slow, proud and growly, but kind and not frightening"),
+  elephant: animal("Elephant", "🐘", "Sulafat", "Iapetus", "a gentle cartoon elephant: deep, round, slow and warm, a little clumsy and very kind"),
+  monkey: animal("Monkey", "🐵", "Laomedeia", "Puck", "a mischievous cartoon monkey: high, very fast and giggly, full of energy"),
+  rabbit: animal("Rabbit", "🐰", "Leda", "Puck", "a tiny cartoon rabbit: small, light, sweet and quick, a little shy"),
+  cow: animal("Cow", "🐮", "Vindemiatrix", "Orus", "a friendly cartoon cow: low, slow, relaxed and motherly, with a soft mooing drawl")
+};
+const characterPrompt = how => `You are a cartoon character in a children's video. Speak as ${how}. Stay in character for the whole script and say the words clearly so children understand them`;
+
 const LANGUAGES = {
   en: "English", te: "Telugu", hi: "Hindi", ta: "Tamil", kn: "Kannada", ml: "Malayalam",
   bn: "Bengali", mr: "Marathi", gu: "Gujarati", pa: "Punjabi",
@@ -461,15 +477,16 @@ export function chunkText(text, max = CHUNK_CHARS) {
 }
 
 // Which engine, model, voice and style prompt to use.
-export function planVoice({ style, voice, dialect, age, intensity, lang, available }) {
+export function planVoice({ style, voice, dialect, age, character, intensity, lang, available }) {
   const s = STYLES[style] || STYLES.normal;
   const d = DIALECTS[dialect] && dialect !== "none" ? DIALECTS[dialect] : null;
   const gender = voice === "male" ? "male" : "female";
-  const ageId = AGES[age] && age !== "adult" ? age : "adult";
+  const who = character && character !== "none" && CHARACTERS[character] ? character : "none";
+  const ageId = who === "none" && AGES[age] && age !== "adult" ? age : "adult";
   const strength = s.engine === "acting" && INTENSITIES[intensity] ? INTENSITIES[intensity].prompt : "";
-  const prompt = [ageId === "adult" ? "" : agePrompt(ageId, gender), s.prompt, strength, d?.prompt].filter(Boolean).join(". ");
+  const prompt = [who === "none" ? "" : characterPrompt(CHARACTERS[who].how), ageId === "adult" ? "" : agePrompt(ageId, gender), s.prompt, strength, d?.prompt].filter(Boolean).join(". ");
   let engine;
-  if (ageId !== "adult") {
+  if (who !== "none" || ageId !== "adult") {
     // Only Gemini can act an age; without it there is no honest way to make this voice.
     engine = available.gemini ? "gemini-flash" : null;
   } else if (s.engine === "auto" && !d) {
@@ -483,8 +500,9 @@ export function planVoice({ style, voice, dialect, age, intensity, lang, availab
     prompt,
     lang,
     age: ageId,
-    voiceName: engine === "sarvam" ? VOICES.sarvam[gender] : (ageId !== "adult" ? AGE_VOICES[ageId][gender] : VOICES.gemini[gender]),
-    fallbackVoiceName: ageId !== "adult" ? VOICES.gemini[gender] : null,
+    character: who,
+    voiceName: engine === "sarvam" ? VOICES.sarvam[gender] : who !== "none" ? CHARACTERS[who].voices[gender] : ageId !== "adult" ? AGE_VOICES[ageId][gender] : VOICES.gemini[gender],
+    fallbackVoiceName: who !== "none" || ageId !== "adult" ? VOICES.gemini[gender] : null,
     fallback: s.engine === "acting" && engine === "sarvam"
   };
 }
@@ -898,6 +916,7 @@ function configReply(env, country) {
     intensities: Object.entries(INTENSITIES).map(([id, i]) => ({ id, label: i.label })),
     styles: [{ id: "auto", label: "✨ Auto", note: "AI picks the style", group: "Basic", acting: false }, ...Object.entries(STYLES).map(([id, st]) => ({ id, label: st.label, note: st.note, group: st.group, acting: st.engine === "acting" }))],
     dialects: Object.entries(DIALECTS).map(([id, d]) => ({ id, label: d.label, group: d.group })),
+    characters: Object.entries(CHARACTERS).map(([id, c]) => ({ id, label: c.label, emoji: c.emoji })),
     ages: Object.entries(AGES).map(([id, a]) => ({ id, label: a.label, note: a.note })),
     languages: Object.entries(LANGUAGES).map(([id, label]) => ({ id, label }))
   };
@@ -958,7 +977,8 @@ export async function handleVoiceStudioRoute(request, env, url, ctx) {
       const auto = body.style === "auto" ? guessStyle(text) : null;
       const style = auto ? auto.style : STYLES[body.style] ? body.style : "normal";
       const lang = detectLanguage(text);
-      const plan = planVoice({ style, voice: body.voice, dialect: body.dialect, age: body.age, intensity: auto ? auto.intensity : body.intensity, lang, available: engines(env) });
+      const plan = planVoice({ style, voice: body.voice, dialect: body.dialect, age: body.age, character: body.character, intensity: auto ? auto.intensity : body.intensity, lang, available: engines(env) });
+      if (!plan && CHARACTERS[body.character] && body.character !== "none") return reply({ ok: false, error: "Animal voices need the Gemini voice engine, which is not set up yet. Please try again later." }, 503, origin);
       if (!plan) return reply({ ok: false, error: AGES[body.age] && body.age !== "adult" ? "Child, teen, young and senior voices need the Gemini voice engine, which is not set up yet. Please try Adult or try again later." : "Voice is not set up yet. Please try again later." }, 503, origin);
 
       // The words charged depend on the engine this voice needs (see wordMultipliers).

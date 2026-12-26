@@ -1,5 +1,5 @@
 // Text to Voice: voice ages, world languages and how their words are counted.
-import { AGES, DIALECTS, INTENSITIES, STYLES, billableWords, chargedWords, chooseStyle, wordMultipliers, detectLanguage, guessStyle, planVoice, synthesize } from '../voice-studio.js';
+import { AGES, CHARACTERS, DIALECTS, INTENSITIES, STYLES, billableWords, chargedWords, chooseStyle, wordMultipliers, detectLanguage, guessStyle, planVoice, synthesize } from '../voice-studio.js';
 let pass = 0, fail = 0;
 const ok = (name, cond, extra = '') => { cond ? pass++ : fail++; console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${cond ? '' : '  -> ' + extra}`); };
 const both = { sarvam: true, gemini: true };
@@ -60,6 +60,16 @@ const t = Date.parse('2026-11-30T00:00:00Z');
 ok('1,000 words: Sarvam 1,000; Flash-Lite 1,000; Flash (acting, ages, accents) 1,500', chargedWords(1000, plan({}), {}, t) === 1000 && chargedWords(1000, plan({ lang: '' }), {}, t) === 1000 && chargedWords(1000, plan({ style: 'horror', lang: '' }), {}, t) === 1500 && chargedWords(1000, plan({ age: 'senior' }), {}, t) === 1500 && chargedWords(1000, plan({ dialect: 'telangana' }), {}, t) === 1500);
 ok('a part is never charged less than 1 word, and fractions round up', chargedWords(1, plan({ age: 'child' }), {}, t) === 2 && chargedWords(3, plan({ age: 'child' }), {}, t) === 5 && chargedWords(0, plan({}), {}, t) === 1);
 ok('after the rise, the worst case (25K pack, Telugu, Flash) still earns: 2 words a word', chargedWords(1000, plan({ age: 'senior' }), {}, Date.parse('2027-02-01T00:00:00Z')) === 2000);
+
+// ---- cartoon animals ----
+ok('animal voices: parrot, dog, cat, lion, elephant, monkey, rabbit, cow (and Person)', Object.keys(CHARACTERS).join() === 'none,parrot,dog,cat,lion,elephant,monkey,rabbit,cow');
+for (const character of Object.keys(CHARACTERS).slice(1)) {
+  const p = plan({ character });
+  ok(`${character}: acting engine, a cartoon description, its own voice with the adult voice as fallback`, p.engine === 'gemini-flash' && /cartoon/.test(p.prompt) && p.voiceName !== p.fallbackVoiceName && p.fallbackVoiceName === 'Kore' && chargedWords(100, p, {}, t) === 150, JSON.stringify(p));
+}
+ok('an animal replaces the age', plan({ character: 'dog', age: 'senior' }).age === 'adult' && !/elderly/.test(plan({ character: 'dog', age: 'senior' }).prompt));
+ok('Person or an unknown character changes nothing', plan({ character: 'none' }).engine === 'sarvam' && plan({ character: 'dragon' }).engine === 'sarvam');
+ok('without Gemini an animal voice is refused', plan({ character: 'cat', available: { sarvam: true, gemini: false } }) === null);
 
 // A made-up WAV (one second of silence) to stand in for Google's answer
 const wav = (() => { const data = new Uint8Array(48000), b = new Uint8Array(44 + data.length), v = new DataView(b.buffer); const w = (at, t) => { for (let i = 0; i < 4; i++) b[at + i] = t.charCodeAt(i); }; w(0, 'RIFF'); v.setUint32(4, 36 + data.length, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 24000, true); v.setUint32(28, 48000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, data.length, true); b.set(data, 44); return Buffer.from(b).toString('base64'); })();
