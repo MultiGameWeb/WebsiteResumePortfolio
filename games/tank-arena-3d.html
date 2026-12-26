@@ -42,11 +42,12 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .upg{border:1px solid #ffffff2e;background:#ffffff0d;border-radius:14px;padding:12px 8px;display:flex;flex-direction:column;align-items:center;gap:5px}
 .upg:hover,.upg:focus-visible{background:#8b5cf64d;border-color:#c4b5fd}
 .upg i{font-style:normal;font-size:28px}.upg b{font-size:13px}.upg span{font-size:11px;color:#aeb8d6;line-height:1.45}
-#stick{position:fixed;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid #ffffff55;background:#0b0f1d55;pointer-events:none;z-index:4}
-#knob{position:absolute;left:35px;top:35px;width:46px;height:46px;border-radius:50%;background:#ffffffaa}
+#stick{position:fixed;width:132px;height:132px;margin:-66px 0 0 -66px;border-radius:50%;border:2px solid #ffffff80;background:#0b0f1d66;pointer-events:none;z-index:4}
+#stick b{position:absolute;font-size:13px;color:#ffffffd0;left:50%;top:50%;width:20px;height:20px;margin:-10px;text-align:center;line-height:20px}
+#knob{position:absolute;left:40px;top:40px;width:52px;height:52px;border-radius:50%;background:#ffffffc8;box-shadow:0 3px 12px #0008}
 #fireBtn{position:fixed;right:18px;bottom:22px;width:clamp(78px,22vw,104px);height:clamp(78px,22vw,104px);border-radius:50%;border:3px solid #ffffff55;background:#e11d48b0;font-size:16px;font-weight:900;touch-action:none;z-index:5}
 #fireBtn.on{background:#fb7185}
-#stickHint{left:18px;bottom:40px;font-size:11px;font-weight:800;color:#fffc}
+#stickHint{left:14px;bottom:172px;font-size:11px;font-weight:800;color:#fff}
 @media(max-width:620px){
  #radar{width:92px;height:92px;top:72px}
  .val{font-size:16px}.lbl{font-size:8px}.box{padding:5px 8px}
@@ -61,6 +62,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
  .cards{grid-template-columns:repeat(3,1fr)}.upg{flex-direction:column;text-align:center;padding:7px}.upg b{min-width:0}
  #radar{width:74px;height:74px;top:68px}#banner{top:20%}
  #fireBtn{width:86px;height:86px;right:14px;bottom:14px}#hpBox{width:170px}
+ #tools{flex-direction:row;top:70px}#stickHint{bottom:166px}
 }
 </style>
 </head>
@@ -74,14 +76,15 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
   <canvas class="hud" id="radar" width="240" height="240" aria-label="Radar"></canvas>
   <div class="hud" id="banner" aria-live="assertive"></div>
   <div id="tools">
+    <button class="tool" id="viewBtn" type="button" title="Change view (C)" aria-label="Change view">🎥</button>
     <button class="tool" id="pauseBtn" type="button" title="Pause (P)" aria-label="Pause">⏸</button>
     <button class="tool" id="muteBtn" type="button" title="Sound (M)" aria-label="Sound">🔊</button>
   </div>
 </div>
 
 <div id="touch" hidden>
-  <div class="hud" id="stickHint">Drag here to drive</div>
-  <div id="stick" hidden><div id="knob"></div></div>
+  <div class="hud" id="stickHint">Push the stick to drive</div>
+  <div id="stick"><b style="transform:translateY(-52px)">▲</b><b style="transform:translateY(52px)">▼</b><b style="transform:translateX(-52px)">◀</b><b style="transform:translateX(52px)">▶</b><div id="knob"></div></div>
   <button id="fireBtn" type="button">FIRE</button>
 </div>
 
@@ -91,8 +94,9 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
     <p class="sub">Survive wave after wave. Pick an upgrade after each one. A boss arrives every 5th wave.</p>
     <div class="lbl">BATTLEFIELD</div><div class="row" id="mapRow"></div>
     <div class="lbl">DIFFICULTY</div><div class="row" id="diffRow"></div>
+    <div class="lbl">VIEW</div><div class="row" id="viewRow"></div>
     <button class="go" id="startBtn" type="button">💥 START BATTLE</button>
-    <p class="help">Computer: WASD or arrows drive · mouse aims · click or Space fires · P pause · M sound<br>Without a mouse, and on touch screens, the turret aims by itself.</p>
+    <p class="help">3D view: ↑/W forward · ↓/S back · ←→/AD turn. Top view: the keys move the tank that way. Mouse aims · click or Space fires · C view · P pause · M sound<br>Phone: push the round stick to drive, hold FIRE to shoot. Without a mouse the turret aims by itself.</p>
   </div>
 </div>
 
@@ -138,9 +142,10 @@ const store={
 /* ---------- Game data ---------- */
 const HALF=60, CELL=4, GRID=HALF*2/CELL, DT=1/60;
 const MAPS={
-  desert:{name:'🏜️ Desert',sky:0xf1d9aa,ground:'#cc9d55',speck:'#a57a39',wall:0x7d5430,rock:0xa06d3f,rock2:0x875a35,sun:0xfff0d0,sunPower:.7,hemi:.52},
-  snow:{name:'❄️ Snow',sky:0xcfe3f5,ground:'#c8d8ea',speck:'#a3bbd6',wall:0x4b6588,rock:0x5f7fa6,rock2:0x7595ba,sun:0xffffff,sunPower:.5,hemi:.55},
-  night:{name:'🌙 Night',sky:0x0c1026,ground:'#232a48',speck:'#39436e',wall:0x3a3f78,rock:0x4c4fa0,rock2:0x5d3f94,sun:0x9fb4ff,sunPower:.6,hemi:.65,night:true}
+  village:{name:'🌳 Village',sky:['#3f82d8','#cfe6fb'],ground:'#6c9c43',speck:'#8dbb56',path:'#bb9d6d',wall:0x9a9da6,house:[0xf4ead5,0xe9c29c,0xd3dde8],roof:[0xc0392b,0xd35400,0x6c4a8a],leaf:[0x3d7a31,0x5b9b3b],trees:'round',rock:0x8f8c86,mount:['#4d7c46','#79846f','#f4f8fd'],sun:0xfff2d8,sunPower:.75,hemi:.5},
+  desert:{name:'🏜️ Desert',sky:['#5a93d8','#f4dcb0'],ground:'#cc9d55',speck:'#a57a39',path:'#e2bd80',wall:0x9b6c42,house:[0xdcab70,0xc98f55,0xe6c08a],roof:[0x9a6b3f,0x8a5a33],flat:true,leaf:[0x4f8a45,0x66a152],trees:'cactus',rock:0xa56f42,mount:['#b9814b','#9d6238','#dcae7a'],sun:0xfff0d0,sunPower:.72,hemi:.5},
+  snow:{name:'❄️ Snow',sky:['#7ba6d8','#e6f1fb'],ground:'#cddcec',speck:'#aec3dc',path:'#aebfd6',wall:0x6f819c,house:[0x9b6b45,0x7d8fa8,0x8a5a4a],roof:[0xf4f8ff],leaf:[0x2f5d52,0x3f7264],trees:'pine',rock:0x7f93b0,mount:['#8b9fbb','#6d7f9d','#ffffff'],sun:0xffffff,sunPower:.5,hemi:.55},
+  night:{name:'🌙 Night',sky:['#04061a','#27305f'],ground:'#232a48',speck:'#343d66',path:'#3b4268',wall:0x454a86,house:[0x525888,0x5f4d7c,0x46608a],roof:[0x2b2e56,0x3b2a50],leaf:[0x1f4a46,0x2b5a52],trees:'round',rock:0x4c4f8c,mount:['#141a36','#222b54','#465189'],sun:0x9fb4ff,sunPower:.6,hemi:.65,night:true}
 };
 const DIFFS={
   easy:{name:'Easy',damage:.6,reload:1.35,count:.75,lead:0,grow:.6},
@@ -165,7 +170,7 @@ const UPGRADES={
 };
 
 const saved=store.get('tankarena-settings',{})||{};
-const settings={map:MAPS[saved.map]?saved.map:'desert',diff:DIFFS[saved.diff]?saved.diff:'medium',muted:!!saved.muted};
+const settings={map:MAPS[saved.map]?saved.map:'village',view:saved.view==='top'?'top':'chase',diff:DIFFS[saved.diff]?saved.diff:'medium',muted:!!saved.muted};
 const saveSettings=()=>store.set('tankarena-settings',settings);
 const bestKey=()=>'tankarena-best-'+settings.diff;
 
@@ -173,11 +178,12 @@ const bestKey=()=>'tankarena-best-'+settings.diff;
 let renderer;
 try{renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});}
 catch(e){fail('This browser or device does not support 3D graphics (WebGL).');return;}
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.75));
+const PHONE=!!(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,PHONE?1.35:1.75));
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 $('view').appendChild(renderer.domElement);
-const camera=new THREE.PerspectiveCamera(50,1,1,500);
+const camera=new THREE.PerspectiveCamera(52,1,1,1000);
 function resize(){
   const w=window.innerWidth||1,h=window.innerHeight||1;
   renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();
@@ -198,21 +204,201 @@ const lambert=(color,extra)=>new THREE.MeshLambertMaterial(Object.assign({color:
 const softDot=canvasTexture(64,g=>{const r=g.createRadialGradient(32,32,2,32,32,31);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,64,64);});
 
 /* ---------- World ---------- */
-let scene=null,sun=null,blocks=[],flow=new Int16Array(GRID*GRID),blocked=new Uint8Array(GRID*GRID);
+let skyDome=null,scene=null,sun=null,blocks=[],flow=new Int16Array(GRID*GRID),blocked=new Uint8Array(GRID*GRID);
 function disposeScene(){
   if(!scene)return;
   scene.traverse(o=>{
+    if(o.isInstancedMesh)o.dispose();
     if(o.geometry)o.geometry.dispose();
-    if(o.material){const list=Array.isArray(o.material)?o.material:[o.material];list.forEach(m=>{if(m.map&&m.map!==softDot)m.map.dispose();m.dispose();});}
+    if(o.material){const list=Array.isArray(o.material)?o.material:[o.material];list.forEach(m=>{['map','emissiveMap'].forEach(k=>{if(m[k]&&m[k]!==softDot)m[k].dispose();});m.dispose();});}
   });
   if(sun&&sun.shadow.map)sun.shadow.map.dispose();
 }
+const flat=(color,extra)=>lambert(color,Object.assign({flatShading:true},extra||{}));
+function mesh(parent,geometry,material,x,y,z,sx,sy,sz){
+  const m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);
+  if(sx!==undefined)m.scale.set(sx,sy,sz);
+  m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
+}
+// Shared shapes and paints for everything that stands on the battlefield.
+function makeKit(def){
+  const roofGeo=new THREE.ConeGeometry(Math.SQRT1_2,1,4);roofGeo.rotateY(Math.PI/4);
+  return {
+    box:new THREE.BoxGeometry(1,1,1),roofGeo,trunk:new THREE.CylinderGeometry(.22,.34,1,7),
+    leafBall:new THREE.IcosahedronGeometry(1,1),cone:new THREE.ConeGeometry(1,1,8),stone:new THREE.DodecahedronGeometry(1,0),
+    post:new THREE.CylinderGeometry(1,1,1,12),ball:new THREE.SphereGeometry(1,14,10),
+    walls:def.house.map(c=>lambert(c)),roofs:def.roof.map(c=>flat(c)),
+    door:lambert(0x6b4326),wood:lambert(0x7a5332),
+    glass:def.night?new THREE.MeshBasicMaterial({color:0xffd76a}):lambert(0x5f87ad),
+    leaves:def.leaf.map(c=>flat(c)),rock:flat(def.rock),
+    snow:lambert(0xffffff),coal:lambert(0x20232c),carrot:lambert(0xff8a1f),
+    straw:flat(0xd9b24c),strawDark:flat(0xb8902f)
+  };
+}
+function makeHouse(kit,def,w,d,rnd){
+  const g=new THREE.Group(),bw=w-.7,bd=d-.7,bh=2.6+rnd()*1.3;
+  const wall=kit.walls[rnd()*kit.walls.length|0],roof=kit.roofs[rnd()*kit.roofs.length|0];
+  mesh(g,kit.box,wall,0,bh/2,0,bw,bh,bd);
+  if(def.flat){
+    mesh(g,kit.box,roof,0,bh+.18,0,bw+.3,.36,bd+.3);
+    mesh(g,kit.box,wall,bw*.18,bh+1,-bd*.14,bw*.5,1.3,bd*.55);
+    mesh(g,kit.box,roof,bw*.18,bh+1.75,-bd*.14,bw*.56,.2,bd*.61);
+  }else{
+    const rh=1.8+rnd()*.9;
+    mesh(g,kit.roofGeo,roof,0,bh+rh/2,0,bw+.7,rh,bd+.7);
+    mesh(g,kit.box,kit.rock,bw*.24,bh+rh*.7,-bd*.14,.55,1.3,.55);
+  }
+  // Doors on two sides and windows all round, so every view has a face to look at.
+  [1,-1].forEach(side=>{
+    mesh(g,kit.box,kit.door,0,.85,side*(bd/2+.03),1,1.7,.08);
+    [-1,1].forEach(x=>{
+      mesh(g,kit.box,kit.glass,x*bw*.32,bh*.6,side*(bd/2+.03),Math.min(1,bw*.18),.8,.08);
+      mesh(g,kit.box,kit.glass,side*(bw/2+.03),bh*.6,x*bd*.22,.08,.8,Math.min(1,bd*.18));
+    });
+  });
+  return {group:g,h:bh+2.4};
+}
+function makeTree(kit,def,rnd,size){
+  const g=new THREE.Group(),leaf=kit.leaves[rnd()*kit.leaves.length|0];
+  if(def.trees==='cactus'){
+    mesh(g,kit.post,leaf,0,1.8*size,0,.42*size,3.6*size,.42*size);
+    mesh(g,kit.ball,leaf,0,3.6*size,0,.42*size,.42*size,.42*size);
+    [-1,1].forEach(side=>{
+      const y=(side<0?1.6:2.1)*size;
+      mesh(g,kit.box,leaf,side*.65*size,y,0,.9*size,.34*size,.34*size);
+      mesh(g,kit.post,leaf,side*1.05*size,y+.6*size,0,.25*size,1.3*size,.25*size);
+    });
+  }else if(def.trees==='pine'){
+    mesh(g,kit.trunk,kit.wood,0,.8*size,0,size,1.6*size,size);
+    [[1.7,2.2,2],[1.35,1.9,3.2],[.95,1.6,4.3]].forEach(([r,h,y])=>{
+      mesh(g,kit.cone,leaf,0,y*size,0,r*size,h*size,r*size);
+      mesh(g,kit.cone,kit.snow,0,(y+h*.28)*size,0,r*.52*size,h*.46*size,r*.52*size);
+    });
+  }else{
+    mesh(g,kit.trunk,kit.wood,0,1.2*size,0,size,2.4*size,size);
+    mesh(g,kit.leafBall,leaf,0,3.1*size,0,1.55*size,1.4*size,1.55*size);
+    mesh(g,kit.leafBall,leaf,.7*size,2.5*size,.4*size,size,size,size);
+    mesh(g,kit.leafBall,leaf,-.6*size,3.7*size,-.3*size,size,.9*size,size);
+  }
+  g.rotation.y=rnd()*6.3;
+  return g;
+}
+function makeGrove(kit,def,w,d,rnd){
+  const g=new THREE.Group();
+  for(let x=-w/2+2;x<w/2;x+=4)for(let z=-d/2+2;z<d/2;z+=4){
+    const t=makeTree(kit,def,rnd,.85+rnd()*.35);t.position.set(x+(rnd()-.5)*.8,0,z+(rnd()-.5)*.8);g.add(t);
+    // Low bushes and stones fill the corners, so the solid area can be seen.
+    for(const [a,b] of [[-1,-1],[1,1],[1,-1],[-1,1]]){
+      const stone=def.trees==='cactus';
+      mesh(g,stone?kit.stone:kit.leafBall,stone?kit.rock:kit.leaves[0],x+a*1.35,.35,z+b*1.35,.65,.55,.65);
+    }
+  }
+  return {group:g,h:4.5};
+}
+function makeBoulders(kit,w,d,rnd){
+  const g=new THREE.Group();let h=0;
+  for(let x=-w/2+2;x<w/2;x+=4)for(let z=-d/2+2;z<d/2;z+=4){
+    const size=1.9+rnd()*.7,tall=size*(.8+rnd()*.6);h=Math.max(h,tall*1.5);
+    mesh(g,kit.stone,kit.rock,x,tall*.6,z,size,tall,size).rotation.y=rnd()*6.3;
+    mesh(g,kit.stone,kit.rock,x+(rnd()-.5)*2.4,.6,z+(rnd()-.5)*2.4,1,.9,1).rotation.y=rnd()*6.3;
+  }
+  return {group:g,h};
+}
+// The breakable cover: haystacks, or snowmen in the snow.
+function makeCover(kit,def){
+  const g=new THREE.Group();
+  if(def.trees==='pine'){
+    mesh(g,kit.ball,kit.snow,0,1.35,0,1.75,1.5,1.75);mesh(g,kit.ball,kit.snow,0,3.2,0,1.15,1.1,1.15);mesh(g,kit.ball,kit.snow,0,4.6,0,.75,.75,.75);
+    mesh(g,kit.cone,kit.carrot,0,4.6,.95,.16,.8,.16).rotation.x=Math.PI/2;
+    [-.28,.28].forEach(x=>mesh(g,kit.ball,kit.coal,x,4.85,.66,.1,.1,.1));
+    mesh(g,kit.post,kit.coal,0,5.3,0,.8,.14,.8);mesh(g,kit.post,kit.coal,0,5.7,0,.5,.75,.5);
+    return {group:g,h:4.8};
+  }
+  mesh(g,kit.post,kit.straw,0,1.25,0,1.85,2.5,1.85);
+  mesh(g,kit.cone,kit.strawDark,0,3.25,0,2.15,1.6,2.15);
+  [.6,1.8].forEach(y=>mesh(g,kit.post,kit.strawDark,0,y,0,1.9,.16,1.9));
+  return {group:g,h:3.8};
+}
+function skyTexture(def){
+  const t=canvasTexture(512,g=>{
+    const grad=g.createLinearGradient(0,0,0,512);
+    grad.addColorStop(0,def.sky[0]);grad.addColorStop(.47,def.sky[1]);grad.addColorStop(1,def.sky[1]);
+    g.fillStyle=grad;g.fillRect(0,0,512,512);
+    const r=seeded(31);
+    if(def.night){g.fillStyle='#ffffff';for(let i=0;i<260;i++){g.globalAlpha=.3+r()*.7;g.fillRect(r()*512,r()*230,1,1.6);}}
+    else{g.fillStyle='#ffffff';for(let c=0;c<16;c++){const x=r()*512,y=120+r()*100;for(let i=0;i<9;i++){g.globalAlpha=.16;g.beginPath();g.ellipse(x+(r()-.5)*56,y+(r()-.5)*9,10+r()*18,4+r()*8,0,0,7);g.fill();}}}
+    g.globalAlpha=1;
+  });
+  return t;
+}
+function buildMountains(def){
+  const rnd=seeded(91),around=180,across=7,inner=190,outer=420;
+  const waves=[[5,26,rnd()*7],[11,15,rnd()*7],[23,8,rnd()*7],[47,4,rnd()*7]];
+  const colors=def.mount.map(c=>new THREE.Color(c));
+  const pos=[],col=[],idx=[];
+  for(let j=0;j<=across;j++)for(let i=0;i<=around;i++){
+    const a=i/around*Math.PI*2,u=j/across,r=inner+(outer-inner)*u;
+    let h=34;waves.forEach(([n,amp,phase])=>h+=Math.sin(a*n+phase+u*n*.35)*amp);
+    h=Math.max(6,h)*Math.sin(Math.PI*Math.min(1,u*1.25))*(1+(rnd()-.5)*.45);
+    pos.push(Math.cos(a)*r,Math.max(-.5,h)-.2,Math.sin(a)*r);
+    const c=h>52?colors[2]:h>28?colors[1]:colors[0];col.push(c.r,c.g,c.b);
+    if(i<around&&j<across){const k=j*(around+1)+i;idx.push(k,k+1,k+around+1,k+1,k+around+2,k+around+1);}
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+  g.setIndex(idx);g.computeVertexNormals();
+  scene.add(new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide})));
+}
+function scatterOutside(kit,def,rnd){
+  // Forest beyond the wall, drawn as instances so hundreds of trees stay cheap.
+  const count=PHONE?260:460,dummy=new THREE.Object3D();
+  const cactus=def.trees==='cactus',pine=def.trees==='pine';
+  const trunk=new THREE.InstancedMesh(kit.trunk,kit.wood,count);
+  const crown=new THREE.InstancedMesh(cactus?kit.post:pine?kit.cone:kit.leafBall,kit.leaves[0],count);
+  let n=0;
+  while(n<count){
+    const a=rnd()*Math.PI*2,r=HALF+8+rnd()*rnd()*135,x=Math.cos(a)*r,z=Math.sin(a)*r;
+    if(Math.abs(x)<HALF+7&&Math.abs(z)<HALF+7)continue;
+    const size=.9+rnd()*.9;
+    dummy.rotation.set(0,rnd()*6.3,0);
+    dummy.position.set(x,cactus?-10:size,z);dummy.scale.set(size,size*2,size);dummy.updateMatrix();trunk.setMatrixAt(n,dummy.matrix);
+    if(cactus){dummy.position.y=1.6*size;dummy.scale.set(.45*size,3.2*size,.45*size);}
+    else if(pine){dummy.position.y=3.8*size;dummy.scale.set(1.7*size,4.6*size,1.7*size);}
+    else{dummy.position.y=3.1*size;dummy.scale.set(1.7*size,1.6*size,1.7*size);}
+    dummy.updateMatrix();crown.setMatrixAt(n,dummy.matrix);n++;
+  }
+  scene.add(trunk,crown);
+  // A few houses and rocks among the trees.
+  for(let i=0;i<14;i++){
+    const a=i/14*Math.PI*2+rnd()*.3,r=HALF+22+rnd()*26,x=Math.cos(a)*r,z=Math.sin(a)*r;
+    if(Math.abs(x)<HALF+9&&Math.abs(z)<HALF+9)continue;
+    const made=i%3===2?makeBoulders(kit,8,8,rnd):makeHouse(kit,def,8,8,rnd);
+    made.group.position.set(x,0,z);made.group.rotation.y=Math.atan2(-x,-z);made.group.traverse(o=>{o.castShadow=false;});scene.add(made.group);
+  }
+  // Grass, flowers or pebbles inside the arena. They do not block anything.
+  const tufts=new THREE.InstancedMesh(def.trees==='round'?kit.cone:kit.stone,def.trees==='round'?kit.leaves[1]:kit.rock,420);
+  for(let i=0;i<420;i++){
+    const size=.12+rnd()*.22;
+    dummy.position.set((rnd()-.5)*(HALF*2-4),size,(rnd()-.5)*(HALF*2-4));
+    dummy.rotation.set(0,rnd()*6.3,0);dummy.scale.set(size*1.4,def.trees==='round'?size*3:size,size*1.4);dummy.updateMatrix();tufts.setMatrixAt(i,dummy.matrix);
+  }
+  scene.add(tufts);
+  if(def.trees==='round'&&!def.night){
+    [0xfff06a,0xff7fb0,0xffffff].forEach(c=>{
+      const flowers=new THREE.InstancedMesh(kit.stone,lambert(c),90);
+      for(let i=0;i<90;i++){dummy.position.set((rnd()-.5)*(HALF*2-4),.22,(rnd()-.5)*(HALF*2-4));dummy.scale.setScalar(.2);dummy.updateMatrix();flowers.setMatrixAt(i,dummy.matrix);}
+      scene.add(flowers);
+    });
+  }
+}
 function buildWorld(){
-  const def=MAPS[settings.map],rnd=seeded({desert:11,snow:23,night:57}[settings.map]);
+  const def=MAPS[settings.map],rnd=seeded({village:41,desert:11,snow:23,night:57}[settings.map]);
   disposeScene();
   scene=new THREE.Scene();
-  scene.background=new THREE.Color(def.sky);
-  scene.fog=new THREE.Fog(def.sky,90,230);
+  scene.fog=new THREE.Fog(def.sky[1],140,520);
+  skyDome=new THREE.Mesh(new THREE.SphereGeometry(640,32,16),new THREE.MeshBasicMaterial({map:skyTexture(def),side:THREE.BackSide,fog:false,depthWrite:false}));
+  skyDome.renderOrder=-1;scene.add(skyDome);
   scene.add(new THREE.HemisphereLight(0xe6eeff,0x6b5a45,def.hemi));
   sun=new THREE.DirectionalLight(def.sun,def.sunPower);
   sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
@@ -222,54 +408,71 @@ function buildWorld(){
 
   const floor=canvasTexture(1024,(g,s)=>{
     g.fillStyle=def.ground;g.fillRect(0,0,s,s);
-    const r=seeded(5);g.fillStyle=def.speck;
-    for(let i=0;i<5000;i++){g.globalAlpha=.25+r()*.5;g.fillRect(r()*s,r()*s,2+r()*4,2+r()*4);}
-    g.globalAlpha=.18;g.strokeStyle=def.night?'#7d8cff':'#00000055';g.lineWidth=2;
-    for(let i=0;i<=s;i+=s/15){g.beginPath();g.moveTo(i,0);g.lineTo(i,s);g.moveTo(0,i);g.lineTo(s,i);g.stroke();}
+    const r=seeded(5);
+    for(let i=0;i<260;i++){g.globalAlpha=.12+r()*.14;g.fillStyle=r()<.5?def.speck:'#000000';if(g.fillStyle==='#000000')g.globalAlpha*=.35;g.beginPath();g.ellipse(r()*s,r()*s,12+r()*50,8+r()*34,r()*3,0,7);g.fill();}
+    // Two winding tracks cross the arena.
+    g.globalAlpha=.85;g.strokeStyle=def.path;g.lineCap='round';g.lineWidth=58;
+    g.beginPath();g.moveTo(-20,s*.52);g.bezierCurveTo(s*.3,s*.34,s*.62,s*.7,s+20,s*.46);g.stroke();
+    g.beginPath();g.moveTo(s*.47,-20);g.bezierCurveTo(s*.62,s*.32,s*.36,s*.68,s*.53,s+20);g.stroke();
+    g.fillStyle=def.speck;
+    for(let i=0;i<7000;i++){g.globalAlpha=.2+r()*.5;g.fillRect(r()*s,r()*s,2+r()*3,2+r()*5);}
+    g.globalAlpha=1;
   });
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(HALF*2,HALF*2),lambert(0xffffff,{map:floor}));
   ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
-  const outer=new THREE.Mesh(new THREE.PlaneGeometry(600,600),lambert(new THREE.Color(def.ground).multiplyScalar(.7).getHex()));
+  const outer=new THREE.Mesh(new THREE.PlaneGeometry(1000,1000),lambert(new THREE.Color(def.ground).multiplyScalar(.82).getHex()));
   outer.rotation.x=-Math.PI/2;outer.position.y=-.1;scene.add(outer);
 
-  const wallMat=lambert(def.wall);
-  [[0,-HALF-1.5,HALF*2+6,3],[0,HALF+1.5,HALF*2+6,3],[-HALF-1.5,0,3,HALF*2],[HALF+1.5,0,3,HALF*2]].forEach(w=>{
-    const m=new THREE.Mesh(new THREE.BoxGeometry(w[2],3,w[3]),wallMat);
-    m.position.set(w[0],1.5,w[1]);m.receiveShadow=true;scene.add(m);
+  const kit=makeKit(def);
+  // A low stone wall with posts marks the edge of the arena.
+  const wallMat=flat(def.wall);
+  [[0,-HALF-1,HALF*2+4,2],[0,HALF+1,HALF*2+4,2],[-HALF-1,0,2,HALF*2],[HALF+1,0,2,HALF*2]].forEach(w=>{
+    mesh(scene,kit.box,wallMat,w[0],.65,w[1],w[2],1.3,w[3]);
     if(def.night){
-      const strip=new THREE.Mesh(new THREE.BoxGeometry(w[2],.3,w[3]),new THREE.MeshBasicMaterial({color:0x22d3ee}));
-      strip.position.set(w[0],3.15,w[1]);scene.add(strip);
+      const strip=new THREE.Mesh(new THREE.BoxGeometry(w[2],.2,w[3]),new THREE.MeshBasicMaterial({color:0x22d3ee}));
+      strip.position.set(w[0],1.4,w[1]);scene.add(strip);
     }
   });
+  for(let v=-HALF-1;v<=HALF+1;v+=(HALF*2+2)/14){
+    [[v,-HALF-1],[v,HALF+1],[-HALF-1,v],[HALF+1,v]].forEach(([x,z])=>mesh(scene,kit.box,wallMat,x,1,z,2.5,2,2.5));
+  }
 
-  // Cover: one block at most per 16-unit tile, so there is always a way through.
+  // Cover: one thing at most per 16-unit tile, so there is always a way through.
   blocks=[];
-  const rockA=lambert(def.rock,{flatShading:true}),rockB=lambert(def.rock2,{flatShading:true});
-  const plank=canvasTexture(128,(g,s)=>{g.fillStyle='#a8713d';g.fillRect(0,0,s,s);g.strokeStyle='#6b4322';g.lineWidth=10;g.strokeRect(5,5,s-10,s-10);g.beginPath();g.moveTo(8,8);g.lineTo(s-8,s-8);g.moveTo(s-8,8);g.lineTo(8,s-8);g.stroke();});
-  const crateMat=lambert(0xffffff,{map:plank});
   for(let tx=-48;tx<=48;tx+=16)for(let tz=-48;tz<=48;tz+=16){
     if((tx===0&&tz===0)||rnd()>.62)continue;
     if(rnd()<.3){
-      addBlock(tx,tz,4,4,3.6,crateMat,40);
+      addBlock(tx,tz,4,4,makeCover(kit,def),40);
     }else{
-      const w=rnd()<.45?8:4,d=w===8?4:(rnd()<.45?8:4),h=3+rnd()*3.5;
-      addBlock(tx,tz,w,d,h,rnd()<.5?rockA:rockB,0);
+      const w=rnd()<.6?8:4,d=w===8?(rnd()<.45?8:4):(rnd()<.45?8:4),kind=rnd();
+      // Houses need some width; narrow spots get trees or rocks.
+      const made=kind<.55&&w+d>=12?makeHouse(kit,def,w,d,rnd):kind<.8?makeGrove(kit,def,w,d,rnd):makeBoulders(kit,w,d,rnd);
+      addBlock(tx,tz,w,d,made,0);
     }
   }
-  // Decorations outside the walls.
-  for(let i=0;i<70;i++){
-    const a=rnd()*Math.PI*2,r=HALF+14+rnd()*70,x=Math.cos(a)*r,z=Math.sin(a)*r;
-    if(Math.abs(x)<HALF+6&&Math.abs(z)<HALF+6)continue;
-    const h=4+rnd()*12;
-    const m=new THREE.Mesh(new THREE.ConeGeometry(2+rnd()*5,h,5+(rnd()*3|0)),rnd()<.5?rockA:rockB);
-    m.position.set(x,h/2,z);scene.add(m);
-  }
+  scatterOutside(kit,def,rnd);
+  buildMountains(def);
   rebuildBlocked();
 }
-function addBlock(x,z,w,d,h,material,hp){
-  const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
-  mesh.position.set(x,h/2,z);mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);
-  blocks.push({x,z,hw:w/2,hd:d/2,h,mesh,hp,crate:hp>0});
+function addBlock(x,z,w,d,made,hp){
+  made.group.position.set(x,0,z);scene.add(made.group);
+  blocks.push({x,z,hw:w/2,hd:d/2,h:made.h,mesh:made.group,hp,crate:hp>0});
+}
+// Is something between the chase camera and the tank?
+function hidesTank(cx,cy,cz){
+  const dx=cx-player.x,dz=cz-player.z;
+  for(const b of blocks){
+    let t0=0,t1=1,hit=true;
+    for(const [start,delta,centre,half] of [[player.x,dx,b.x,b.hw],[player.z,dz,b.z,b.hd]]){
+      if(Math.abs(delta)<1e-6){if(Math.abs(start-centre)>half){hit=false;break;}continue;}
+      let a=(centre-half-start)/delta,c=(centre+half-start)/delta;
+      if(a>c){const s=a;a=c;c=s;}
+      t0=Math.max(t0,a);t1=Math.min(t1,c);
+      if(t0>t1){hit=false;break;}
+    }
+    if(hit&&b.h>2+(cy-2)*t0)return true;
+  }
+  return false;
 }
 function rebuildBlocked(){
   for(let j=0;j<GRID;j++)for(let i=0;i<GRID;i++){
@@ -463,6 +666,7 @@ window.addEventListener('keydown',e=>{
   if(!e.repeat){
     if(e.code==='KeyP'||e.code==='Escape')togglePause();
     if(e.code==='KeyM')toggleMute();
+    if(e.code==='KeyC')nextView();
     if(state==='upgrade'){const n=['1','2','3'].indexOf(e.key);if(n>=0&&$('cards').children[n])$('cards').children[n].click();}
   }
   keys[e.code]=true;
@@ -471,8 +675,15 @@ window.addEventListener('keyup',e=>{keys[e.code]=false;});
 function releaseAll(){
   Object.keys(keys).forEach(k=>keys[k]=false);
   mouseDown=false;fireHeld=false;stickId=null;stick.x=stick.y=0;
-  $('stick').hidden=true;$('fireBtn').classList.remove('on');
+  homeStick();$('fireBtn').classList.remove('on');
 }
+// The stick waits in the lower left corner, and jumps to wherever the thumb lands.
+function homeStick(){
+  const s=$('stick');s.style.left='88px';s.style.top=(window.innerHeight-96)+'px';
+  $('knob').style.transform='';
+}
+window.addEventListener('resize',homeStick);
+homeStick();
 window.addEventListener('blur',releaseAll);
 function enableTouch(){if(isTouch)return;isTouch=true;if(state==='playing')$('touch').hidden=false;}
 if(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches)enableTouch();
@@ -484,9 +695,9 @@ canvas.addEventListener('pointerdown',e=>{
   e.preventDefault();
   if(e.pointerType==='mouse'){
     if(e.button===0){aimAt(e);mouseDown=true;}
-  }else if(stickId===null&&e.clientX<window.innerWidth*.65){
+  }else if(stickId===null){
     mouseAim=false;stickId=e.pointerId;$('stickHint').hidden=true;stickStart.x=e.clientX;stickStart.y=e.clientY;
-    const s=$('stick');s.style.left=e.clientX+'px';s.style.top=e.clientY+'px';s.hidden=false;
+    const s=$('stick');s.style.left=e.clientX+'px';s.style.top=e.clientY+'px';
     $('knob').style.transform='';
     try{canvas.setPointerCapture(e.pointerId);}catch(_){}
   }
@@ -495,14 +706,14 @@ canvas.addEventListener('pointermove',e=>{
   if(e.pointerType==='mouse'){aimAt(e);return;}
   if(e.pointerId!==stickId)return;
   let dx=e.clientX-stickStart.x,dy=e.clientY-stickStart.y;
-  const d=Math.hypot(dx,dy),max=46;
+  const d=Math.hypot(dx,dy),max=52;
   if(d>max){dx*=max/d;dy*=max/d;}
   $('knob').style.transform='translate('+dx+'px,'+dy+'px)';
   stick.x=d<8?0:dx/max;stick.y=d<8?0:dy/max;
 });
 function endStick(e){
   if(e.pointerType==='mouse'){mouseDown=false;return;}
-  if(e.pointerId===stickId){stickId=null;stick.x=stick.y=0;$('stick').hidden=true;}
+  if(e.pointerId===stickId){stickId=null;stick.x=stick.y=0;homeStick();}
 }
 window.addEventListener('pointerup',endStick);
 window.addEventListener('pointercancel',endStick);
@@ -616,9 +827,9 @@ function updateShells(dt){
       const b=blocks[bi];
       puff(s.x,s.y,s.z,0xffc060,2,.2,true);
       if(b.crate&&s.friendly){
-        b.hp-=s.damage;burst(s.x,s.z,0xa8713d,3);
+        b.hp-=s.damage;burst(s.x,s.z,MAPS[settings.map].trees==='pine'?0xffffff:0xd9b24c,3);
         if(b.hp<=0){
-          explode(b.x,b.z,1.4,0xa8713d);scene.remove(b.mesh);b.mesh.geometry.dispose();
+          explode(b.x,b.z,1.4,MAPS[settings.map].trees==='pine'?0xffffff:0xd9b24c);scene.remove(b.mesh);b.mesh.traverse(o=>{if(o.geometry)o.geometry.dispose();});
           blocks.splice(bi,1);rebuildBlocked();flowTimer=0;
           if(Math.random()<.6)addDrop(b.x,b.z);
         }
@@ -704,17 +915,29 @@ function nearestTarget(){
 }
 function updatePlayer(dt){
   const p=player,k=c=>keys[c]?1:0;
-  let mx=Math.max(k('KeyD'),k('ArrowRight'))-Math.max(k('KeyA'),k('ArrowLeft'))+stick.x;
-  let mz=Math.max(k('KeyS'),k('ArrowDown'))-Math.max(k('KeyW'),k('ArrowUp'))+stick.y;
-  const len=Math.hypot(mx,mz);
-  if(len>.05){
-    if(len>1){mx/=len;mz/=len;}
-    const want=Math.atan2(mx,mz);
-    p.h=turnToward(p.h,want,8*dt);
-    const grip=Math.max(.35,Math.cos(wrapAngle(want-p.h)));
-    p.x+=mx*p.speed*grip*dt;p.z+=mz*p.speed*grip*dt;
-    if(Math.random()<dt*14)puff(p.x-Math.sin(p.h)*2.2,.6,p.z-Math.cos(p.h)*2.2,MAPS[settings.map].night?0x6b72a8:0xc8b48a,1.4,.45,false);
+  const right=Math.max(k('KeyD'),k('ArrowRight')),left=Math.max(k('KeyA'),k('ArrowLeft'));
+  const down=Math.max(k('KeyS'),k('ArrowDown')),up=Math.max(k('KeyW'),k('ArrowUp'));
+  let moving=false;
+  if(settings.view==='chase'){
+    // Drive like a vehicle: forward and back, and turn left or right.
+    const drive=clamp(up-down-stick.y*1.25,-1,1),turn=clamp(right-left+stick.x*Math.abs(stick.x),-1,1);
+    p.h=wrapAngle(p.h-turn*2.5*dt);
+    if(Math.abs(drive)>.1){
+      const v=p.speed*(drive>0?drive:drive*.7);
+      p.x+=Math.sin(p.h)*v*dt;p.z+=Math.cos(p.h)*v*dt;moving=true;
+    }
+  }else{
+    let mx=right-left+stick.x,mz=down-up+stick.y;
+    const len=Math.hypot(mx,mz);
+    if(len>.05){
+      if(len>1){mx/=len;mz/=len;}
+      const want=Math.atan2(mx,mz);
+      p.h=turnToward(p.h,want,8*dt);
+      const grip=Math.max(.35,Math.cos(wrapAngle(want-p.h)));
+      p.x+=mx*p.speed*grip*dt;p.z+=mz*p.speed*grip*dt;moving=true;
+    }
   }
+  if(moving&&Math.random()<dt*14)puff(p.x-Math.sin(p.h)*2.2,.6,p.z-Math.cos(p.h)*2.2,MAPS[settings.map].night?0x6b72a8:0xc8b48a,1.4,.45,false);
   pushOut(p);
 
   let want=null;
@@ -849,17 +1072,38 @@ function step(dt){
 
 /* ---------- Camera and HUD ---------- */
 const camFocus=new THREE.Vector3();
+let camYaw=Math.PI,camLift=0;
 function updateCamera(dt,snap){
   const k=snap?1:1-Math.exp(-6*dt);
   const tall=Math.max(0,1-camera.aspect);
-  const height=40+tall*30,back=27+tall*18;
-  camFocus.x+=(clamp(player.x,-HALF+14,HALF-14)-camFocus.x)*k;
-  camFocus.z+=(clamp(player.z,-HALF+10,HALF-6)-camFocus.z)*k;
   const jx=(Math.random()-.5)*shake,jz=(Math.random()-.5)*shake;
-  camera.position.set(camFocus.x+jx,height,camFocus.z+back+jz);
-  camera.lookAt(camFocus.x+jx,0,camFocus.z-2+jz);
+  if(settings.view==='chase'){
+    camYaw=snap?player.h:camYaw+wrapAngle(player.h-camYaw)*(1-Math.exp(-5*dt));
+    const sin=Math.sin(camYaw),cos=Math.cos(camYaw);
+    let back=17+tall*10,height=9+tall*7;
+    // Climb above a house or a tree that would hide the tank.
+    const hidden=hidesTank(player.x-sin*back,height,player.z-cos*back);
+    camLift=snap?(hidden?1:0):camLift+((hidden?1:0)-camLift)*(1-Math.exp(-4*dt));
+    back*=1-.3*camLift;height+=12*camLift;
+    camera.position.set(player.x-sin*back+jx,height,player.z-cos*back+jz);
+    camera.lookAt(player.x+sin*9+jx,2,player.z+cos*9+jz);
+    camFocus.set(player.x+sin*10,0,player.z+cos*10);
+  }else{
+    const height=40+tall*30,back=27+tall*18;
+    camFocus.y=0;
+    camFocus.x+=(clamp(player.x,-HALF+14,HALF-14)-camFocus.x)*k;
+    camFocus.z+=(clamp(player.z,-HALF+10,HALF-6)-camFocus.z)*k;
+    camera.position.set(camFocus.x+jx,height,camFocus.z+back+jz);
+    camera.lookAt(camFocus.x+jx,0,camFocus.z-2+jz);
+  }
   camera.updateMatrixWorld();
+  skyDome.position.copy(camera.position);
   sun.position.set(camFocus.x+35,70,camFocus.z+25);sun.target.position.copy(camFocus);
+}
+function nextView(){
+  settings.view=settings.view==='chase'?'top':'chase';saveSettings();
+  [...$('viewRow').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(['chase','top'][i]===settings.view)));
+  if(player&&state!=='menu')updateCamera(1,true);
 }
 function updateHud(){
   const p=player;
@@ -873,7 +1117,9 @@ function updateHud(){
   $('score').textContent=score;
   $('bestLine').textContent='Best '+best;
   const g=$('radar').getContext('2d'),s=236/(HALF*2),at=v=>120+v*s;
-  g.clearRect(0,0,240,240);
+  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,240,240);
+  if(settings.view==='chase'){g.translate(120,120);g.rotate(p.h+Math.PI);g.scale(.72,.72);g.translate(-120,-120);}
+  g.strokeStyle='#ffffff55';g.lineWidth=2;g.strokeRect(at(-HALF),at(-HALF),HALF*2*s,HALF*2*s);
   g.fillStyle='#ffffff40';for(const b of blocks)g.fillRect(at(b.x-b.hw),at(b.z-b.hd),b.hw*2*s,b.hd*2*s);
   for(const d of drops){g.fillStyle='#'+DROPS[d.kind].color.toString(16).padStart(6,'0');g.fillRect(at(d.x)-3,at(d.z)-3,6,6);}
   g.fillStyle='#ff5252';for(const e of enemies){g.beginPath();g.arc(at(e.x),at(e.z),e.type==='boss'?11:6,0,Math.PI*2);g.fill();}
@@ -881,24 +1127,23 @@ function updateHud(){
   g.strokeStyle='#fff';g.lineWidth=3;g.stroke();
 }
 
-let last=0,acc=0,hudTimer=0;
+let last=0,hudTimer=0;
 function frame(now){
   requestAnimationFrame(frame);
   const elapsed=last?Math.min(.1,(now-last)/1000):0;
   last=now;
   if(state==='playing'||state==='dying'){
-    acc+=elapsed;
-    let steps=0;
-    while(acc>=DT&&steps<6&&(state==='playing'||state==='dying')){step(DT);acc-=DT;steps++;}
-    if(steps>=6)acc=0;
-    if(steps){
-      updateCamera(steps*DT);
-      hudTimer+=steps*DT;
+    // Move by the real time of each screen frame, split into short steps.
+    if(elapsed>0){
+      const steps=Math.max(1,Math.ceil(elapsed/DT-.2));
+      for(let i=0;i<steps&&(state==='playing'||state==='dying');i++)step(elapsed/steps);
+      updateCamera(elapsed);
+      hudTimer+=elapsed;
       if(hudTimer>=.05){hudTimer=0;updateHud();}
     }
   }else if(state==='menu'){
     const t=now*.00006;
-    camera.position.set(Math.sin(t)*70,48,Math.cos(t)*70);camera.lookAt(0,0,0);
+    camera.position.set(Math.sin(t)*82,30,Math.cos(t)*82);camera.lookAt(0,2,0);skyDome.position.copy(camera.position);
     sun.position.set(35,70,25);sun.target.position.set(0,0,0);
   }
   renderer.render(scene,camera);
@@ -910,7 +1155,7 @@ function startGame(){
   releaseAll();initAudio();saveSettings();
   if(document.activeElement)document.activeElement.blur();
   newBattle();
-  state='playing';acc=0;
+  state='playing';
   show(null);$('hud').hidden=false;$('touch').hidden=!isTouch;
   updateHud();
 }
@@ -937,12 +1182,14 @@ function choiceRow(id,list,key,after){
 }
 choiceRow('mapRow',MAPS,'map',()=>buildWorld());
 choiceRow('diffRow',DIFFS,'diff');
+choiceRow('viewRow',{chase:{name:'🎥 3D view'},top:{name:'🗺️ Top view'}},'view');
 $('startBtn').addEventListener('click',startGame);
 $('againBtn').addEventListener('click',startGame);
 $('restartBtn').addEventListener('click',startGame);
 $('menuBtn').addEventListener('click',toMenu);
 $('quitBtn').addEventListener('click',toMenu);
 $('resumeBtn').addEventListener('click',togglePause);
+$('viewBtn').addEventListener('click',e=>{e.currentTarget.blur();nextView();});
 $('pauseBtn').addEventListener('click',e=>{e.currentTarget.blur();togglePause();});
 $('muteBtn').addEventListener('click',e=>{e.currentTarget.blur();toggleMute();});
 $('muteBtn').textContent=settings.muted?'🔇':'🔊';
