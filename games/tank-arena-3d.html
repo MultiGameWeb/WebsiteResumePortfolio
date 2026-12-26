@@ -48,8 +48,13 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 #fireBtn{position:fixed;right:18px;bottom:22px;width:clamp(78px,22vw,104px);height:clamp(78px,22vw,104px);border-radius:50%;border:3px solid #ffffff55;background:#e11d48b0;font-size:16px;font-weight:900;touch-action:none;z-index:5}
 #fireBtn.on{background:#fb7185}
 #stickHint{left:14px;bottom:172px;font-size:11px;font-weight:800;color:#fff}
+#zoomBar{position:fixed;right:10px;top:max(212px,32%);height:min(220px,32vh);width:44px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0;border-radius:22px;border:1px solid #ffffff2e;background:#0b0f1d8c;touch-action:none;cursor:ns-resize;z-index:5}
+#zoomBar b{font-size:17px;line-height:1;text-shadow:0 2px 6px #000a}
+#zoomTrack{position:relative;flex:1;width:6px;margin:8px 0;border-radius:9px;background:#ffffff33}
+#zoomFill{position:absolute;left:0;bottom:0;width:100%;border-radius:9px;background:#8b5cf6}
+#zoomKnob{position:absolute;left:-9px;width:24px;height:24px;margin-bottom:-12px;border-radius:50%;background:#fff;box-shadow:0 2px 8px #0009}
 @media(max-width:620px){
- #radar{width:92px;height:92px;top:72px}
+ #radar{width:92px;height:92px;top:72px}#zoomBar{top:max(188px,32%)}
  .val{font-size:16px}.lbl{font-size:8px}.box{padding:5px 8px}
  #waveBox{top:auto;bottom:auto;top:10px}
  #hpBox{width:34vw}#scoreBox{min-width:84px}
@@ -60,9 +65,10 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
  #menu h1,.sub,.help{display:none}
  .opt{padding:5px 11px}.row{margin:3px 0 6px}
  .cards{grid-template-columns:repeat(3,1fr)}.upg{flex-direction:column;text-align:center;padding:7px}.upg b{min-width:0}
- #radar{width:74px;height:74px;top:68px}#banner{top:20%}
+ #radar{width:74px;height:74px;top:76px}#banner{top:20%}
  #fireBtn{width:86px;height:86px;right:14px;bottom:14px}#hpBox{width:170px}
  #tools{flex-direction:row;top:70px}#stickHint{bottom:166px}
+ #zoomBar{right:92px;top:78px;bottom:108px;height:auto;padding:3px 0;gap:0}#zoomBar b{font-size:14px}#zoomTrack{margin:9px 0}
 }
 </style>
 </head>
@@ -80,6 +86,9 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
     <button class="tool" id="pauseBtn" type="button" title="Pause (P)" aria-label="Pause">⏸</button>
     <button class="tool" id="muteBtn" type="button" title="Sound (M)" aria-label="Sound">🔊</button>
   </div>
+  <div id="zoomBar" role="slider" tabindex="0" aria-label="Zoom" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100">
+    <b aria-hidden="true">+</b><div id="zoomTrack"><i id="zoomFill"></i><i id="zoomKnob"></i></div><b aria-hidden="true">−</b>
+  </div>
 </div>
 
 <div id="touch" hidden>
@@ -96,7 +105,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
     <div class="lbl">DIFFICULTY</div><div class="row" id="diffRow"></div>
     <div class="lbl">VIEW</div><div class="row" id="viewRow"></div>
     <button class="go" id="startBtn" type="button">💥 START BATTLE</button>
-    <p class="help">3D view: ↑/W forward · ↓/S back · ←→/AD turn. Top view: the keys move the tank that way. Mouse aims · click or Space fires · C view · P pause · M sound<br>Phone: push the round stick to drive, hold FIRE to shoot. Without a mouse the turret aims by itself.</p>
+    <p class="help">3D view: ↑/W forward · ↓/S back · ←→/AD turn. Top view: the keys move the tank that way. Mouse aims · click or Space fires · + − or the wheel zooms · C view · P pause · M sound<br>Phone: push the round stick to drive, hold FIRE to shoot. Without a mouse the turret aims by itself. Slide the side bar up to zoom in, down to zoom out.</p>
   </div>
 </div>
 
@@ -170,7 +179,8 @@ const UPGRADES={
 };
 
 const saved=store.get('tankarena-settings',{})||{};
-const settings={map:MAPS[saved.map]?saved.map:'village',view:saved.view==='top'?'top':'chase',diff:DIFFS[saved.diff]?saved.diff:'medium',muted:!!saved.muted};
+const settings={map:MAPS[saved.map]?saved.map:'village',view:saved.view==='top'?'top':'chase',diff:DIFFS[saved.diff]?saved.diff:'medium',muted:!!saved.muted,
+  zoom:typeof saved.zoom==='number'&&saved.zoom>=0&&saved.zoom<=1?saved.zoom:.7};
 const saveSettings=()=>store.set('tankarena-settings',settings);
 const bestKey=()=>'tankarena-best-'+settings.diff;
 
@@ -228,38 +238,83 @@ function makeKit(def){
     leafBall:new THREE.IcosahedronGeometry(1,1),cone:new THREE.ConeGeometry(1,1,8),stone:new THREE.DodecahedronGeometry(1,0),
     post:new THREE.CylinderGeometry(1,1,1,12),ball:new THREE.SphereGeometry(1,14,10),
     walls:def.house.map(c=>lambert(c)),roofs:def.roof.map(c=>flat(c)),
-    door:lambert(0x6b4326),wood:lambert(0x7a5332),
+    door:lambert(0x6b4326),wood:lambert(0x7a5332),frame:lambert(def.night?0x8f96c4:0xf6f2e8),
     glass:def.night?new THREE.MeshBasicMaterial({color:0xffd76a}):lambert(0x5f87ad),
     leaves:def.leaf.map(c=>flat(c)),rock:flat(def.rock),
     snow:lambert(0xffffff),coal:lambert(0x20232c),carrot:lambert(0xff8a1f),
     straw:flat(0xd9b24c),strawDark:flat(0xb8902f)
   };
 }
+// Joins everything built from the same paint into one shape, so detail stays cheap to draw.
+function joinShapes(list){
+  let total=0;for(const g of list)total+=g.attributes.position.count;
+  const position=new Float32Array(total*3),normal=new Float32Array(total*3);
+  let at=0;
+  for(const g of list){position.set(g.attributes.position.array,at);normal.set(g.attributes.normal.array,at);at+=g.attributes.position.array.length;g.dispose();}
+  const out=new THREE.BufferGeometry();
+  out.setAttribute('position',new THREE.BufferAttribute(position,3));
+  out.setAttribute('normal',new THREE.BufferAttribute(normal,3));
+  return out;
+}
+function bake(group,shadows){
+  group.updateMatrixWorld(true);
+  const parts=new Map();
+  group.traverse(o=>{
+    if(!o.isMesh)return;
+    const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();
+    g.applyMatrix4(o.matrixWorld);
+    if(!parts.has(o.material))parts.set(o.material,[]);
+    parts.get(o.material).push(g);
+  });
+  const out=new THREE.Group();
+  parts.forEach((list,material)=>{const m=new THREE.Mesh(joinShapes(list),material);m.castShadow=shadows!==false;m.receiveShadow=true;out.add(m);});
+  return out;
+}
 function makeHouse(kit,def,w,d,rnd){
   const g=new THREE.Group(),bw=w-.7,bd=d-.7,bh=2.6+rnd()*1.3;
   const wall=kit.walls[rnd()*kit.walls.length|0],roof=kit.roofs[rnd()*kit.roofs.length|0];
   mesh(g,kit.box,wall,0,bh/2,0,bw,bh,bd);
+  mesh(g,kit.box,kit.rock,0,.16,0,bw+.26,.32,bd+.26);
   if(def.flat){
-    mesh(g,kit.box,roof,0,bh+.18,0,bw+.3,.36,bd+.3);
-    mesh(g,kit.box,wall,bw*.18,bh+1,-bd*.14,bw*.5,1.3,bd*.55);
-    mesh(g,kit.box,roof,bw*.18,bh+1.75,-bd*.14,bw*.56,.2,bd*.61);
+    mesh(g,kit.box,roof,0,bh+.1,0,bw+.3,.2,bd+.3);
+    [1,-1].forEach(side=>{
+      mesh(g,kit.box,roof,0,bh+.4,side*(bd/2+.03),bw+.3,.42,.24);
+      mesh(g,kit.box,roof,side*(bw/2+.03),bh+.4,0,.24,.42,bd+.3);
+    });
+    mesh(g,kit.box,wall,bw*.18,bh+1,-bd*.14,bw*.5,1.6,bd*.55);
+    mesh(g,kit.box,roof,bw*.18,bh+1.9,-bd*.14,bw*.56,.2,bd*.61);
+    mesh(g,kit.box,kit.door,bw*.18,bh+.85,-bd*.14+bd*.28,.7,1.2,.06);
   }else{
     const rh=1.8+rnd()*.9;
-    mesh(g,kit.roofGeo,roof,0,bh+rh/2,0,bw+.7,rh,bd+.7);
+    mesh(g,kit.box,kit.wood,0,bh+.02,0,bw+.82,.16,bd+.82);
+    mesh(g,kit.roofGeo,roof,0,bh+rh/2+.08,0,bw+.7,rh,bd+.7);
     mesh(g,kit.box,kit.rock,bw*.24,bh+rh*.7,-bd*.14,.55,1.3,.55);
+    mesh(g,kit.box,kit.coal,bw*.24,bh+rh*.7+.72,-bd*.14,.74,.18,.74);
   }
-  // Doors on two sides and windows all round, so every view has a face to look at.
+  // Doors on two sides and framed windows all round, so every view has a face to look at.
+  const wide=Math.min(1,bw*.18),deep=Math.min(1,bd*.18);
   [1,-1].forEach(side=>{
-    mesh(g,kit.box,kit.door,0,.85,side*(bd/2+.03),1,1.7,.08);
+    mesh(g,kit.box,kit.frame,0,.94,side*(bd/2+.03),1.22,1.88,.08);
+    mesh(g,kit.box,kit.door,0,.9,side*(bd/2+.08),.96,1.72,.08);
+    mesh(g,kit.box,kit.coal,.3,.9,side*(bd/2+.14),.1,.1,.06);
+    mesh(g,kit.box,kit.rock,0,.14,side*(bd/2+.32),1.5,.28,.5);
+    mesh(g,kit.box,roof,0,2.14,side*(bd/2+.3),1.8,.12,.72).rotation.x=side*.3;
     [-1,1].forEach(x=>{
-      mesh(g,kit.box,kit.glass,x*bw*.32,bh*.6,side*(bd/2+.03),Math.min(1,bw*.18),.8,.08);
-      mesh(g,kit.box,kit.glass,side*(bw/2+.03),bh*.6,x*bd*.22,.08,.8,Math.min(1,bd*.18));
+      const wx=x*bw*.32,wz=side*(bd/2+.03),sx=side*(bw/2+.03),sz=x*bd*.22,y=bh*.6;
+      mesh(g,kit.box,kit.frame,wx,y,wz,wide+.18,.98,.08);
+      mesh(g,kit.box,kit.glass,wx,y,wz+side*.04,wide,.8,.06);
+      mesh(g,kit.box,kit.frame,wx,y,wz+side*.08,.07,.8,.03);
+      mesh(g,kit.box,kit.frame,wx,y-.53,wz+side*.08,wide+.3,.1,.2);
+      mesh(g,kit.box,kit.frame,sx,y,sz,.08,.98,deep+.18);
+      mesh(g,kit.box,kit.glass,sx+side*.04,y,sz,.06,.8,deep);
+      mesh(g,kit.box,kit.frame,sx+side*.08,y,sz,.03,.8,.07);
+      mesh(g,kit.box,kit.frame,sx+side*.08,y-.53,sz,.2,.1,deep+.3);
     });
   });
   return {group:g,h:bh+2.4};
 }
 function makeTree(kit,def,rnd,size){
-  const g=new THREE.Group(),leaf=kit.leaves[rnd()*kit.leaves.length|0];
+  const g=new THREE.Group(),shade=rnd()*kit.leaves.length|0,leaf=kit.leaves[shade],other=kit.leaves[(shade+1)%kit.leaves.length];
   if(def.trees==='cactus'){
     mesh(g,kit.post,leaf,0,1.8*size,0,.42*size,3.6*size,.42*size);
     mesh(g,kit.ball,leaf,0,3.6*size,0,.42*size,.42*size,.42*size);
@@ -267,18 +322,20 @@ function makeTree(kit,def,rnd,size){
       const y=(side<0?1.6:2.1)*size;
       mesh(g,kit.box,leaf,side*.65*size,y,0,.9*size,.34*size,.34*size);
       mesh(g,kit.post,leaf,side*1.05*size,y+.6*size,0,.25*size,1.3*size,.25*size);
+      mesh(g,kit.ball,leaf,side*1.05*size,y+1.25*size,0,.25*size,.25*size,.25*size);
     });
   }else if(def.trees==='pine'){
     mesh(g,kit.trunk,kit.wood,0,.8*size,0,size,1.6*size,size);
-    [[1.7,2.2,2],[1.35,1.9,3.2],[.95,1.6,4.3]].forEach(([r,h,y])=>{
-      mesh(g,kit.cone,leaf,0,y*size,0,r*size,h*size,r*size);
-      mesh(g,kit.cone,kit.snow,0,(y+h*.28)*size,0,r*.52*size,h*.46*size,r*.52*size);
+    [[1.8,1.9,1.9],[1.5,1.75,2.75],[1.18,1.6,3.6],[.82,1.45,4.45]].forEach(([r,h,y],i)=>{
+      mesh(g,kit.cone,i%2?other:leaf,0,y*size,0,r*size,h*size,r*size).rotation.y=i*.4;
+      mesh(g,kit.cone,kit.snow,0,(y+h*.3)*size,0,r*.46*size,h*.42*size,r*.46*size).rotation.y=i*.4;
     });
   }else{
     mesh(g,kit.trunk,kit.wood,0,1.2*size,0,size,2.4*size,size);
-    mesh(g,kit.leafBall,leaf,0,3.1*size,0,1.55*size,1.4*size,1.55*size);
-    mesh(g,kit.leafBall,leaf,.7*size,2.5*size,.4*size,size,size,size);
-    mesh(g,kit.leafBall,leaf,-.6*size,3.7*size,-.3*size,size,.9*size,size);
+    [-1,1].forEach(side=>{mesh(g,kit.trunk,kit.wood,side*.45*size,2.25*size,0,.45*size,1.3*size,.45*size).rotation.z=-side*.75;});
+    [[0,3.15,0,1.45,leaf],[.95,2.7,.35,.95,other],[-.95,2.9,-.25,1,leaf],[-.2,4.05,-.1,.95,other],[.15,2.85,-.95,.85,leaf],[-.1,2.75,.95,.85,other]].forEach(([x,y,z,r,paint])=>{
+      mesh(g,kit.leafBall,paint,x*size,y*size,z*size,r*size,r*.88*size,r*size).rotation.set(rnd()*3,rnd()*6,0);
+    });
   }
   g.rotation.y=rnd()*6.3;
   return g;
@@ -291,6 +348,7 @@ function makeGrove(kit,def,w,d,rnd){
     for(const [a,b] of [[-1,-1],[1,1],[1,-1],[-1,1]]){
       const stone=def.trees==='cactus';
       mesh(g,stone?kit.stone:kit.leafBall,stone?kit.rock:kit.leaves[0],x+a*1.35,.35,z+b*1.35,.65,.55,.65);
+      mesh(g,stone?kit.stone:kit.leafBall,stone?kit.rock:kit.leaves[kit.leaves.length-1],x+a*1.6,.22,z+b*.75,.4,.34,.4);
     }
   }
   return {group:g,h:4.5};
@@ -301,6 +359,7 @@ function makeBoulders(kit,w,d,rnd){
     const size=1.9+rnd()*.7,tall=size*(.8+rnd()*.6);h=Math.max(h,tall*1.5);
     mesh(g,kit.stone,kit.rock,x,tall*.6,z,size,tall,size).rotation.y=rnd()*6.3;
     mesh(g,kit.stone,kit.rock,x+(rnd()-.5)*2.4,.6,z+(rnd()-.5)*2.4,1,.9,1).rotation.y=rnd()*6.3;
+    for(let i=0;i<3;i++)mesh(g,kit.stone,kit.rock,x+(rnd()-.5)*3.4,.2,z+(rnd()-.5)*3.4,.4,.3,.4).rotation.y=rnd()*6.3;
   }
   return {group:g,h};
 }
@@ -369,12 +428,22 @@ function scatterOutside(kit,def,rnd){
     dummy.updateMatrix();crown.setMatrixAt(n,dummy.matrix);n++;
   }
   scene.add(trunk,crown);
+  if(!cactus){
+    // A second, higher clump so the far trees are not single balls.
+    const tip=new THREE.InstancedMesh(pine?kit.cone:kit.leafBall,kit.leaves[kit.leaves.length-1],count),m=new THREE.Matrix4(),at=new THREE.Vector3(),turn=new THREE.Quaternion(),big=new THREE.Vector3();
+    for(let i=0;i<count;i++){
+      crown.getMatrixAt(i,m);m.decompose(at,turn,big);
+      at.y+=big.y*(pine?.34:.62);if(!pine)at.x+=big.x*.35;big.multiplyScalar(pine?.68:.66);
+      dummy.position.copy(at);dummy.quaternion.copy(turn);dummy.scale.copy(big);dummy.updateMatrix();tip.setMatrixAt(i,dummy.matrix);
+    }
+    scene.add(tip);
+  }
   // A few houses and rocks among the trees.
   for(let i=0;i<14;i++){
     const a=i/14*Math.PI*2+rnd()*.3,r=HALF+22+rnd()*26,x=Math.cos(a)*r,z=Math.sin(a)*r;
     if(Math.abs(x)<HALF+9&&Math.abs(z)<HALF+9)continue;
     const made=i%3===2?makeBoulders(kit,8,8,rnd):makeHouse(kit,def,8,8,rnd);
-    made.group.position.set(x,0,z);made.group.rotation.y=Math.atan2(-x,-z);made.group.traverse(o=>{o.castShadow=false;});scene.add(made.group);
+    const built=bake(made.group,false);built.position.set(x,0,z);built.rotation.y=Math.atan2(-x,-z);scene.add(built);
   }
   // Grass, flowers or pebbles inside the arena. They do not block anything.
   const tufts=new THREE.InstancedMesh(def.trees==='round'?kit.cone:kit.stone,def.trees==='round'?kit.leaves[1]:kit.rock,420);
@@ -425,17 +494,18 @@ function buildWorld(){
 
   const kit=makeKit(def);
   // A low stone wall with posts marks the edge of the arena.
-  const wallMat=flat(def.wall);
+  const wallMat=flat(def.wall),edge=new THREE.Group();
   [[0,-HALF-1,HALF*2+4,2],[0,HALF+1,HALF*2+4,2],[-HALF-1,0,2,HALF*2],[HALF+1,0,2,HALF*2]].forEach(w=>{
-    mesh(scene,kit.box,wallMat,w[0],.65,w[1],w[2],1.3,w[3]);
+    mesh(edge,kit.box,wallMat,w[0],.65,w[1],w[2],1.3,w[3]);
     if(def.night){
       const strip=new THREE.Mesh(new THREE.BoxGeometry(w[2],.2,w[3]),new THREE.MeshBasicMaterial({color:0x22d3ee}));
       strip.position.set(w[0],1.4,w[1]);scene.add(strip);
     }
   });
   for(let v=-HALF-1;v<=HALF+1;v+=(HALF*2+2)/14){
-    [[v,-HALF-1],[v,HALF+1],[-HALF-1,v],[HALF+1,v]].forEach(([x,z])=>mesh(scene,kit.box,wallMat,x,1,z,2.5,2,2.5));
+    [[v,-HALF-1],[v,HALF+1],[-HALF-1,v],[HALF+1,v]].forEach(([x,z])=>{mesh(edge,kit.box,wallMat,x,1,z,2.5,2,2.5);mesh(edge,kit.roofGeo,wallMat,x,2.35,z,2.8,.7,2.8);});
   }
+  scene.add(bake(edge));
 
   // Cover: one thing at most per 16-unit tile, so there is always a way through.
   blocks=[];
@@ -455,8 +525,8 @@ function buildWorld(){
   rebuildBlocked();
 }
 function addBlock(x,z,w,d,made,hp){
-  made.group.position.set(x,0,z);scene.add(made.group);
-  blocks.push({x,z,hw:w/2,hd:d/2,h:made.h,mesh:made.group,hp,crate:hp>0});
+  const built=bake(made.group);built.position.set(x,0,z);scene.add(built);
+  blocks.push({x,z,hw:w/2,hd:d/2,h:made.h,mesh:built,hp,crate:hp>0});
 }
 // Is something between the chase camera and the tank?
 function hidesTank(cx,cy,cz){
@@ -545,24 +615,79 @@ function clearShot(x1,z1,x2,z2){
 }
 
 /* ---------- Tanks ---------- */
+// The tank's shapes are built once and shared by every tank; only the paint differs.
+let tankShapes=null;
+function buildTankShapes(){
+  const holder=new THREE.Object3D();
+  const part=(list,geometry,x,y,z,rx,ry,rz)=>{
+    const g=geometry.index?geometry.toNonIndexed():geometry.clone();
+    holder.position.set(x,y,z);holder.rotation.set(rx||0,ry||0,rz||0);holder.updateMatrix();
+    g.applyMatrix4(holder.matrix);list.push(g);geometry.dispose();
+  };
+  const box=(w,h,d)=>new THREE.BoxGeometry(w,h,d),tube=(a,b,l,n)=>new THREE.CylinderGeometry(a,b,l,n||12);
+  const extrude=(points,depth,bevel,segments)=>new THREE.ExtrudeGeometry(new THREE.Shape(points.map(p=>new THREE.Vector2(p[0],p[1]))),{depth,bevelEnabled:true,bevelThickness:bevel,bevelSize:bevel,bevelSegments:segments||1});
+  // A side outline (front-to-back, height) pushed out to the given width.
+  const slab=(points,width,bevel)=>{const g=extrude(points,width-bevel*2,bevel);g.rotateY(-Math.PI/2);g.translate(width/2-bevel,0,0);return g;};
+  const lists={hullPaint:[],hullTrim:[],hullDark:[],hullSteel:[],lamps:[],turretPaint:[],turretTrim:[],turretDark:[],gunDark:[],gunTrim:[]};
+  const L=lists,track=[[-1.62,.1],[1.62,.1],[2.06,.46],[2.06,.68],[1.72,.95],[-1.72,.95],[-2.06,.68],[-2.06,.46]];
+  [-1,1].forEach(side=>{
+    const x=side*1.35;
+    part(L.hullDark,slab(track,.62,.05),x,0,0);
+    // Cleats round the top and ends of the track.
+    for(let i=1;i<track.length;i++){
+      const a=track[i],b=track[(i+1)%track.length],dz=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dz,dy),n=Math.max(1,Math.round(len/.34));
+      for(let k=0;k<n;k++){const t=(k+.5)/n;part(L.hullSteel,box(.74,.07,.13),x,a[1]+dy*t-dz/len*.08,a[0]+dz*t+dy/len*.08,-Math.atan2(dy,dz));}
+    }
+    for(let i=0;i<5;i++){
+      part(L.hullTrim,tube(.33,.33,.16),side*1.72,.43,-1.4+i*.7,0,0,Math.PI/2);
+      part(L.hullSteel,tube(.11,.11,.1,8),side*1.83,.43,-1.4+i*.7,0,0,Math.PI/2);
+    }
+    [-1.86,1.86].forEach(z=>part(L.hullTrim,tube(.24,.24,.14,10),side*1.72,.6,z,0,0,Math.PI/2));
+    part(L.hullPaint,box(.86,.09,3.7),side*1.38,1.08,0);
+    part(L.hullPaint,box(.86,.07,.56),side*1.38,.97,2.06,.42);
+    part(L.hullPaint,box(.86,.07,.5),side*1.38,.99,-2.04,-.4);
+    part(L.hullTrim,box(.56,.24,.86),side*1.42,1.24,-1.05);
+    part(L.hullDark,tube(.13,.13,.55,10),side*.6,1.08,-2.16,Math.PI/2);
+    part(L.lamps,new THREE.SphereGeometry(.11,8,6),side*.78,1.13,2.04);
+  });
+  part(L.hullPaint,slab([[-1.9,.55],[-2.05,1.05],[-1.85,1.34],[.85,1.36],[2.05,1.0],[1.72,.52]],2.02,.08),0,0,0);
+  for(let i=0;i<5;i++)part(L.hullDark,box(1.35,.05,.09),0,1.45,-1.78+i*.16);
+  part(L.hullTrim,box(1.5,.08,.2),0,1.27,1.5,.29);
+  part(L.hullTrim,tube(.27,.27,.09),-.45,1.45,1.02);
+  part(L.turretTrim,tube(1.05,1.12,.16,20),0,1.47,0);
+  // A rounded, faceted turret seen from above.
+  const turretTop=[[-.6,1.0],[.6,1.0],[1.08,.3],[.98,-.82],[.68,-1.16],[-.68,-1.16],[-.98,-.82],[-1.08,.3]];
+  const shell=extrude(turretTop.map(p=>[p[0],-p[1]]),.32,.17,2);shell.rotateX(-Math.PI/2);
+  part(L.turretPaint,shell,0,1.63,0);
+  part(L.turretDark,box(1.5,.28,.4),0,1.76,-1.48);
+  part(L.turretTrim,tube(.36,.4,.22),.42,2.19,-.42);
+  part(L.turretPaint,new THREE.SphereGeometry(.3,12,6,0,Math.PI*2,0,Math.PI/2),.42,2.3,-.42);
+  part(L.turretDark,box(.2,.14,.16),.42,2.3,-.08);
+  part(L.turretTrim,tube(.27,.27,.08),-.45,2.15,-.3);
+  part(L.turretDark,tube(.02,.035,1.7,6),-.82,2.95,-1.0);
+  [-1,1].forEach(side=>{for(let i=0;i<3;i++)part(L.turretDark,tube(.08,.08,.34,8),side*1.24,1.9,.36-i*.22,.9,0,-side*.45);});
+  part(L.turretTrim,tube(.3,.3,.9,14),0,1.7,1.13,0,0,Math.PI/2);
+  part(L.turretPaint,box(.64,.44,.34),0,1.69,1.3);
+  part(L.gunDark,tube(.16,.18,1.85),0,1.69,2.26,Math.PI/2);
+  part(L.gunTrim,tube(.23,.23,.5),0,1.69,2.25,Math.PI/2);
+  part(L.gunDark,tube(.26,.26,.42),0,1.69,3.06,Math.PI/2);
+  part(L.gunTrim,tube(.275,.275,.1),0,1.69,3.22,Math.PI/2);
+  const out={};
+  Object.keys(lists).forEach(k=>{out[k]=joinShapes(lists[k]);out[k].userData.shared=true;});
+  return out;
+}
 function makeTank(color,scale){
-  const root=new THREE.Group(),hull=new THREE.Group(),turret=new THREE.Group();
-  root.add(hull,turret);root.scale.set(scale,scale,scale);
+  if(!tankShapes)tankShapes=buildTankShapes();
+  const root=new THREE.Group(),hull=new THREE.Group(),turret=new THREE.Group(),barrel=new THREE.Group();
+  root.add(hull,turret);turret.add(barrel);root.scale.set(scale,scale,scale);
   const paint=new THREE.MeshPhongMaterial({color:color,shininess:50,specular:0x555555});
   if(MAPS[settings.map].night)paint.emissive.set(color).multiplyScalar(.35);
   const trim=new THREE.MeshPhongMaterial({color:new THREE.Color(color).multiplyScalar(.6).getHex(),shininess:30});
-  const dark=lambert(0x20232c);
-  const add=(geo,mat,x,y,z,parent)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;parent.add(m);return m;};
-  [-1.35,1.35].forEach(x=>{
-    add(new THREE.BoxGeometry(.75,.8,4.1),dark,x,.5,0,hull);
-    for(let z=-1.6;z<=1.6;z+=.8){const w=add(new THREE.CylinderGeometry(.32,.32,.82,10),trim,x,.42,z,hull);w.rotation.z=Math.PI/2;}
-  });
-  add(new THREE.BoxGeometry(2.1,.75,3.7),paint,0,.95,0,hull);
-  add(new THREE.BoxGeometry(2.1,.25,.8),trim,0,1.25,1.65,hull).rotation.x=.45;
-  add(new THREE.CylinderGeometry(.95,1.15,.7,12),paint,0,1.65,-.2,turret);
-  add(new THREE.BoxGeometry(.5,.18,.5),trim,.35,2.08,-.45,turret);
-  const barrel=add(new THREE.CylinderGeometry(.2,.24,2.6,10),dark,0,1.68,1.75,turret);barrel.rotation.x=Math.PI/2;
-  add(new THREE.CylinderGeometry(.3,.3,.4,10),trim,0,1.68,3.0,turret).rotation.x=Math.PI/2;
+  const dark=lambert(0x22252e),steel=lambert(0x5d6472),lamp=new THREE.MeshBasicMaterial({color:0xfff2b0});
+  const add=(shape,material,parent)=>{const m=new THREE.Mesh(tankShapes[shape],material);m.castShadow=true;m.receiveShadow=true;parent.add(m);};
+  add('hullPaint',paint,hull);add('hullTrim',trim,hull);add('hullDark',dark,hull);add('hullSteel',steel,hull);add('lamps',lamp,hull);
+  add('turretPaint',paint,turret);add('turretTrim',trim,turret);add('turretDark',dark,turret);
+  add('gunDark',dark,barrel);add('gunTrim',trim,barrel);
   return {root,hull,turret,barrel,paint};
 }
 function healthBar(width){
@@ -571,9 +696,29 @@ function healthBar(width){
 }
 
 /* ---------- Effects ---------- */
-let puffs=[],debris=[],puffAt=0,debrisAt=0,shake=0;
+let puffs=[],debris=[],puffAt=0,debrisAt=0,shake=0,marks=null,markAt=0;
+const MARKS=500,markSpot=new THREE.Object3D();
+// Two short dark strips wherever a tank has rolled; the oldest are used again.
+function leaveMarks(t){
+  if(t.mx!==undefined&&Math.hypot(t.x-t.mx,t.z-t.mz)<.6)return;
+  if(t.mx!==undefined){
+    const size=t.def?t.def.scale:1;
+    for(const side of [-1.35,1.35]){
+      markSpot.position.set(t.x+Math.cos(t.h)*side*size,.03,t.z-Math.sin(t.h)*side*size);
+      markSpot.rotation.set(0,t.h,0);markSpot.scale.setScalar(size);markSpot.updateMatrix();
+      marks.setMatrixAt(markAt++%MARKS,markSpot.matrix);
+    }
+    marks.instanceMatrix.needsUpdate=true;
+  }
+  t.mx=t.x;t.mz=t.z;
+}
 function buildEffects(){
-  puffs=[];debris=[];shake=0;
+  puffs=[];debris=[];shake=0;markAt=0;
+  const strip=new THREE.PlaneGeometry(.66,.5);strip.rotateX(-Math.PI/2);
+  marks=new THREE.InstancedMesh(strip,new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.2,depthWrite:false}),MARKS);
+  markSpot.position.set(0,0,0);markSpot.scale.setScalar(0);markSpot.updateMatrix();
+  for(let i=0;i<MARKS;i++)marks.setMatrixAt(i,markSpot.matrix);
+  marks.frustumCulled=false;scene.add(marks);
   for(let i=0;i<110;i++){
     const s=new THREE.Sprite(new THREE.SpriteMaterial({map:softDot,transparent:true,depthWrite:false}));
     s.visible=false;scene.add(s);puffs.push({s,life:0,max:1,size:1,rise:0});
@@ -667,6 +812,8 @@ window.addEventListener('keydown',e=>{
     if(e.code==='KeyP'||e.code==='Escape')togglePause();
     if(e.code==='KeyM')toggleMute();
     if(e.code==='KeyC')nextView();
+    if(e.code==='Equal'||e.code==='NumpadAdd')setZoom(settings.zoom+.1,true);
+    if(e.code==='Minus'||e.code==='NumpadSubtract')setZoom(settings.zoom-.1,true);
     if(state==='upgrade'){const n=['1','2','3'].indexOf(e.key);if(n>=0&&$('cards').children[n])$('cards').children[n].click();}
   }
   keys[e.code]=true;
@@ -725,6 +872,26 @@ canvas.addEventListener('contextmenu',e=>e.preventDefault());
   b.addEventListener('contextmenu',e=>e.preventDefault());
 }
 
+// The bar at the side: up brings the camera closer, down takes it further away.
+function setZoom(value,keep){
+  settings.zoom=clamp(value,0,1);
+  const percent=Math.round(settings.zoom*100);
+  $('zoomKnob').style.bottom=$('zoomFill').style.height=percent+'%';
+  $('zoomBar').setAttribute('aria-valuenow',percent);
+  if(keep)saveSettings();
+}
+{
+  const bar=$('zoomBar'),track=$('zoomTrack');
+  let finger=null;
+  const to=y=>{const r=track.getBoundingClientRect();setZoom((r.bottom-y)/(r.height||1));};
+  bar.addEventListener('pointerdown',e=>{e.preventDefault();finger=e.pointerId;try{bar.setPointerCapture(finger);}catch(_){}to(e.clientY);});
+  bar.addEventListener('pointermove',e=>{if(e.pointerId===finger){e.preventDefault();to(e.clientY);}});
+  ['pointerup','pointercancel','lostpointercapture'].forEach(n=>bar.addEventListener(n,e=>{if(e.pointerId===finger){finger=null;saveSettings();}}));
+  bar.addEventListener('contextmenu',e=>e.preventDefault());
+  canvas.addEventListener('wheel',e=>{if(state==='playing'){e.preventDefault();setZoom(settings.zoom-Math.sign(e.deltaY)*.08,true);}},{passive:false});
+  setZoom(settings.zoom);
+}
+
 /* ---------- Battle ---------- */
 let player=null,enemies=[],shells=[],shellPool=[],drops=[],waiting=[],wave=0,score=0,best=0,spawnTimer=0,flowTimer=0,bannerTime=0,clearTimer=0,overTimer=0,clock=0,kills=0,picked={};
 const ray=new THREE.Raycaster(),aimPlane=new THREE.Plane(new THREE.Vector3(0,1,0),-1.6),aimPoint=new THREE.Vector3();
@@ -780,7 +947,7 @@ function spawnEnemy(type){
   const mesh=makeTank(def.color,def.scale);scene.add(mesh.root);
   if(type==='boss'){
     const crown=new THREE.Mesh(new THREE.TorusGeometry(.7,.18,8,18),new THREE.MeshBasicMaterial({color:0xfacc15}));
-    crown.rotation.x=Math.PI/2;crown.position.set(0,2.45,-.2);mesh.turret.add(crown);
+    crown.rotation.x=Math.PI/2;crown.position.set(0,2.8,-.2);mesh.turret.add(crown);
   }
   const hp=def.hp*(1+(wave-1)*.14*DIFFS[settings.diff].grow);
   const angle=Math.atan2(player.x-at.x,player.z-at.z);
@@ -792,6 +959,9 @@ function placeTank(t){
   t.mesh.root.position.set(t.x,t.born>0?-t.born*3:0,t.z);
   t.mesh.hull.rotation.y=t.h;
   t.mesh.turret.rotation.y=t.aim;
+  // The gun kicks back when it fires.
+  t.mesh.barrel.position.z=t.shotAt===undefined?0:-.55*Math.max(0,1-(clock-t.shotAt)/.2);
+  if(!(t.born>0))leaveMarks(t);
   if(t.bar){
     const y=t.def.scale*3+1.2;
     t.bar.back.position.set(t.x-t.bar.width/2,y,t.z);t.bar.fill.position.copy(t.bar.back.position);
@@ -804,7 +974,8 @@ function fire(t,angle,speed,damage,friendly,pierce){
   let s=shellPool.pop();
   if(!s){s={mesh:new THREE.Mesh(shellGeo,shellMine),hit:new Set()};}
   scene.add(s.mesh);
-  const scale=t.def?t.def.scale:1,len=3.1*scale;
+  const scale=t.def?t.def.scale:1,len=3.3*scale;
+  t.shotAt=clock;
   // Start inside the tank's own outline so a barrel cannot poke through cover.
   s.x=t.x+Math.sin(angle)*Math.min(len,t.radius);s.z=t.z+Math.cos(angle)*Math.min(len,t.radius);
   s.vx=Math.sin(angle)*speed;s.vz=Math.cos(angle)*speed;
@@ -868,7 +1039,7 @@ function destroyEnemy(e){
   const i=enemies.indexOf(e);if(i<0)return;
   enemies.splice(i,1);
   scene.remove(e.mesh.root,e.bar.back,e.bar.fill);
-  e.mesh.root.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose();});
+  e.mesh.root.traverse(o=>{if(o.geometry&&!o.geometry.userData.shared)o.geometry.dispose();if(o.material)o.material.dispose();});
   e.bar.back.material.dispose();e.bar.fill.material.dispose();
   explode(e.x,e.z,e.def.scale*1.7,e.def.color);
   score+=e.def.score;kills++;
@@ -1072,27 +1243,36 @@ function step(dt){
 
 /* ---------- Camera and HUD ---------- */
 const camFocus=new THREE.Vector3();
-let camYaw=Math.PI,camLift=0;
+let camYaw=Math.PI,camLift=0,camZoom=settings.zoom;
 function updateCamera(dt,snap){
   const k=snap?1:1-Math.exp(-6*dt);
   const tall=Math.max(0,1-camera.aspect);
+  camZoom=snap?settings.zoom:camZoom+(settings.zoom-camZoom)*(1-Math.exp(-9*dt));
+  // How far off the camera sits: 1 at the usual zoom (.7), further below it, closer above.
+  const far=camZoom<.7?Math.pow(2.4,(.7-camZoom)/.7):Math.pow(.55,(camZoom-.7)/.3);
+  const span=Math.round(42*clamp(far*.85,1,1.9));
+  if(sun.shadow.camera.right!==span){Object.assign(sun.shadow.camera,{left:-span,right:span,top:span,bottom:-span});sun.shadow.camera.updateProjectionMatrix();}
   const jx=(Math.random()-.5)*shake,jz=(Math.random()-.5)*shake;
   if(settings.view==='chase'){
     camYaw=snap?player.h:camYaw+wrapAngle(player.h-camYaw)*(1-Math.exp(-5*dt));
     const sin=Math.sin(camYaw),cos=Math.cos(camYaw);
-    let back=17+tall*10,height=9+tall*7;
+    let back=(17+tall*10)*far,height=(9+tall*7)*far*(1+Math.max(0,far-1)*.2);
     // Climb above a house or a tree that would hide the tank.
     const hidden=hidesTank(player.x-sin*back,height,player.z-cos*back);
     camLift=snap?(hidden?1:0):camLift+((hidden?1:0)-camLift)*(1-Math.exp(-4*dt));
     back*=1-.3*camLift;height+=12*camLift;
     camera.position.set(player.x-sin*back+jx,height,player.z-cos*back+jz);
-    camera.lookAt(player.x+sin*9+jx,2,player.z+cos*9+jz);
+    // Close up, look nearer the tank so it stays on the screen.
+    const ahead=9*Math.min(1,far*far);
+    camera.lookAt(player.x+sin*ahead+jx,2,player.z+cos*ahead+jz);
     camFocus.set(player.x+sin*10,0,player.z+cos*10);
   }else{
-    const height=40+tall*30,back=27+tall*18;
+    const height=(40+tall*30)*far,back=(27+tall*18)*far;
+    // Close up the view follows right to the walls; far off it stays nearer the middle.
+    const edge=far<1?far*far*far:1+(far-1)*2;
     camFocus.y=0;
-    camFocus.x+=(clamp(player.x,-HALF+14,HALF-14)-camFocus.x)*k;
-    camFocus.z+=(clamp(player.z,-HALF+10,HALF-6)-camFocus.z)*k;
+    camFocus.x+=(clamp(player.x,-HALF+14*edge,HALF-14*edge)-camFocus.x)*k;
+    camFocus.z+=(clamp(player.z,-HALF+10*edge,HALF-6*edge)-camFocus.z)*k;
     camera.position.set(camFocus.x+jx,height,camFocus.z+back+jz);
     camera.lookAt(camFocus.x+jx,0,camFocus.z-2+jz);
   }
