@@ -61,9 +61,9 @@ export function formatTime(date) {
 
 // The owner's reply language; "auto" follows the language they type in.
 export const LANGUAGE_CHOICES = [
-  ['auto', 'Auto language'], ['English', 'English'], ['Telugu', 'తెలుగు'], ['Hindi', 'हिन्दी'],
-  ['Tamil', 'தமிழ்'], ['Kannada', 'ಕನ್ನಡ'], ['Malayalam', 'മലയാളം'], ['Marathi', 'मराठी'],
-  ['Bengali', 'বাংলা'], ['Gujarati', 'ગુજરાતી'], ['Odia', 'ଓଡ଼ିଆ'], ['Punjabi', 'ਪੰਜਾਬੀ'], ['Urdu', 'اردو'],
+  ['auto', 'Auto language'], ['English', 'English'], ['Telugu', 'Telugu'], ['Hindi', 'Hindi'],
+  ['Tamil', 'Tamil'], ['Kannada', 'Kannada'], ['Malayalam', 'Malayalam'], ['Marathi', 'Marathi'],
+  ['Bengali', 'Bengali'], ['Gujarati', 'Gujarati'], ['Odia', 'Odia'], ['Punjabi', 'Punjabi'], ['Urdu', 'Urdu'],
 ];
 
 export function ProgressHeader({ answered = 0, total = 0, language = 'auto', bots = [], currentBot = '' }) {

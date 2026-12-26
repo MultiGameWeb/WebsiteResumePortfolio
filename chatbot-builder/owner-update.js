@@ -20,7 +20,7 @@ function examplesFor(view) {
   const step = Math.max(1, Math.floor(names.length / 3));
   return [`Sold 1 ${pick(0)}`, 'Today sales', `${pick(step)} out of stock`, `${pick(step)} price `, ...GENERAL_EXAMPLES];
 }
-const LANGS = [['te-IN', 'తెలుగు'], ['en-IN', 'English'], ['hi-IN', 'हिन्दी'], ['ta-IN', 'தமிழ்'], ['kn-IN', 'ಕನ್ನಡ']];
+const LANGS = [['te-IN', 'Telugu'], ['en-IN', 'English'], ['hi-IN', 'Hindi'], ['ta-IN', 'Tamil'], ['kn-IN', 'Kannada']];
 const LANG_KEY = 'botcraft:ownerVoiceLang';
 
 function el(tag, className, text) {

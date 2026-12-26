@@ -802,7 +802,7 @@ function documentFileBase(){
  const page=$("#page"),first=page&&(page.querySelector("h1,h2,h3")||page.querySelector("p,div"));let name=(first&&first.innerText||"").trim().split(/\n/)[0].slice(0,60);
  const tpl=!blankMode&&templates[current];if(tpl&&tpl.fileName){try{name=tpl.fileName(rawTemplateValues(current,values))}catch(_){}}
  if(!name)name=blankMode?"document":(templates[current]?.title||"document");
- return name.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9]+/g,"-").replace(/^-+|-+$/g,"").toLowerCase()||(blankMode?"document":String(templates[current]?.title||"document").replace(/[^A-Za-z0-9]+/g,"-").toLowerCase())||"document";
+ return name.normalize("NFC").replace(/[^\p{L}\p{M}\p{N}]+/gu,"-").replace(/^-+|-+$/g,"").toLowerCase()||(blankMode?"document":String(templates[current]?.title||"document").replace(/[^\p{L}\p{M}\p{N}]+/gu,"-").toLowerCase())||"document";
 }
 $("#pdfBtn").addEventListener("click",async function(){
  const btn=this,label=btn.textContent;let host=null;
