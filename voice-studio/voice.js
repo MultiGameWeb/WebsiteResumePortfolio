@@ -60,8 +60,13 @@
   }
   const chargedWords = (text, style, age, dialect) => Math.ceil(billableWords(text) * rateFor(text, style, age, dialect));
 
+  // Testing with your own Gemini key (voice-studio.html#mykey). The key stays in this browser.
+  const OWN_KEY = 'sitecraft-voice-own-key';
+  const ownKey = () => store.get(OWN_KEY) || '';
+  const requestHeaders = () => ({ 'Content-Type': 'application/json', ...(ownKey() ? { 'X-Gemini-Key': ownKey() } : {}) });
+
   async function post(action, body) {
-    const response = await fetch(API + action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+    const response = await fetch(API + action, { method: 'POST', headers: requestHeaders(), body: JSON.stringify(body || {}) });
     const data = await response.json().catch(() => ({ ok: false, error: 'Unexpected reply from the server.' }));
     return { status: response.status, ...data };
   }
@@ -183,6 +188,7 @@
     const btn = $('#generateBtn');
     if (state.running) return;
     btn.textContent = !words ? '🎙️ Make voice' : parts > 1 ? `🎙️ Make ${parts} parts · uses ${fmt(words)} words` : `🎙️ Make voice · uses ${fmt(words)} word${words === 1 ? '' : 's'}`;
+    if (ownKey() && words) btn.textContent = parts > 1 ? `🎙️ Make ${parts} parts · your key` : '🎙️ Make voice · your key';
     btn.disabled = !state.config.enabled || !words;
   }
 
@@ -314,7 +320,26 @@
     updateCount();
   }
 
+  function setupOwnKey() {
+    const box = $('#ownKeyBox');
+    const show = () => {
+      box.hidden = !(ownKey() || location.hash === '#mykey');
+      $('#ownKeyState').textContent = ownKey() ? 'Your key is in use. No words are used.' : '';
+      $('#ownKeyRemove').hidden = !ownKey();
+    };
+    $('#ownKeySave').addEventListener('click', () => {
+      const key = $('#ownKeyInput').value.trim();
+      if (!/^[A-Za-z0-9._-]{20,200}$/.test(key)) { $('#ownKeyState').textContent = 'That does not look like a Gemini key.'; return; }
+      store.set(OWN_KEY, key);
+      location.reload();
+    });
+    $('#ownKeyRemove').addEventListener('click', () => { store.set(OWN_KEY, ''); location.reload(); });
+    window.addEventListener('hashchange', show);
+    show();
+  }
+
   async function init() {
+    setupOwnKey();
     renderStyles(); renderDialects(); renderPacks(); updateCount();
     $('#walletCode').textContent = state.token || '—';
     try {
@@ -322,6 +347,7 @@
       const config = await response.json();
       if (config.ok) state.config = { ...FALLBACK, ...config };
     } catch {}
+    if (ownKey()) Object.assign(state.config, { enabled: true, textTools: true });
     applyConfig();
     if (state.config.enabled) {
       try { await loadWallet(state.token); } catch { setWords(null); status('Could not reach the server. Please check your internet.', 'error'); }
@@ -388,7 +414,7 @@
     let response;
     try {
       response = await fetch(API + 'generate', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers: requestHeaders(),
         body: JSON.stringify({ token: state.token, text: part.text, style: job.style, voice: job.voice, age: job.age, character: job.character, intensity: job.intensity, dialect: job.dialect }),
       });
     } catch {
@@ -474,7 +500,8 @@
         }
       }
       const total = job.parts.reduce((sum, p) => sum + p.words, 0);
-      status(job.parts.length > 1 ? `All ${job.parts.length} parts are ready ✓ Used ${fmt(total)} words.` : `Done ✓ Used ${fmt(total)} words.`, 'ok');
+      const used = ownKey() ? 'Made with your own key.' : `Used ${fmt(total)} words.`;
+      status(job.parts.length > 1 ? `All ${job.parts.length} parts are ready ✓ ${used}` : `Done ✓ ${used}`, 'ok');
       $('#downloadAll').hidden = job.parts.length < 2;
       $('#mergeBtn').hidden = job.parts.length < 2;
     } finally {
@@ -495,7 +522,7 @@
     const texts = splitParts(text);
     const cost = (t, style = selected('style')) => chargedWords(t, style, selected('age'), $('#dialect').value);
     const total = texts.reduce((sum, t) => sum + cost(t), 0);
-    if (state.words !== null && total > state.words) {
+    if (!ownKey() && state.words !== null && total > state.words) {
       let fitCount = 0;
       texts.reduce((sum, t) => { sum += cost(t); if (sum <= state.words) fitCount += 1; return sum; }, 0);
       const fit = texts.length > 1 && fitCount ? ` (enough for ${fitCount} part${fitCount === 1 ? '' : 's'})` : '';

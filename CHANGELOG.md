@@ -313,3 +313,6 @@ The old "Rs 1,999, 10,000 replies included" and "Rs 599 per 10,000 replies" are 
 - PDF editor / Sign: the button now says "Open PDF".
 - Docs downloads keep non-English words in the file name.
 - AI Ad Videos: hid two sample cards whose video files are not in the repository.
+
+## Text to Voice: test with your own Gemini key
+- Open `voice-studio.html#mykey`, paste a Gemini API key and Save. Voices are then made with that key and no words are used. The key is kept in that browser only and sent with each request; the server does not store or log it.
