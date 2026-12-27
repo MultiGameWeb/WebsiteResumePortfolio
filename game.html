@@ -68,9 +68,9 @@
         document.title=labels[gameId]+' | SiteCraft Games';
         document.getElementById('playerTitle').textContent=labels[gameId];
         const root=document.getElementById('gameMount');
-        if(['water-sort','carrom-clash','chess-master','ludo','hashi-bridges','maze-escape','turbo-racing','highway-drive','tank-arena'].includes(gameId)){
+        if(['water-sort','carrom-clash','chess-master','ludo','hashi-bridges','maze-escape','turbo-racing','highway-drive','tank-arena','snake','starfighter','sky-ball','brick-breaker'].includes(gameId)){
           document.body.classList.add('mini-game-mode');
-          const gameFiles={'highway-drive':'games/highway-drive-3d.html','tank-arena':'games/tank-arena-3d.html','turbo-racing':'games/turbo-racing-3d.html','water-sort':'games/water-sort-puzzle.html','carrom-clash':'games/carrom-clash.html','chess-master':'games/chess-master.html','ludo':'games/ludo-vs-computer.html','hashi-bridges':'games/hashi-bridges.html','maze-escape':'games/maze-escape.html'};
+          const gameFiles={'snake':'games/snake-ultimate.html','starfighter':'games/starfighter-3d.html','sky-ball':'games/sky-ball-runner-3d.html','brick-breaker':'games/crystal-brick-breaker.html','highway-drive':'games/highway-drive-3d.html','tank-arena':'games/tank-arena-3d.html','turbo-racing':'games/turbo-racing-3d.html','water-sort':'games/water-sort-puzzle.html','carrom-clash':'games/carrom-clash.html','chess-master':'games/chess-master.html','ludo':'games/ludo-vs-computer.html','hashi-bridges':'games/hashi-bridges.html','maze-escape':'games/maze-escape.html'};
           const frame=document.createElement('iframe');
           frame.className='mini-game-frame';
           frame.src=gameFiles[gameId];

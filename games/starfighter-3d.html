@@ -315,6 +315,12 @@
             gameContainer.style.width = canvas.width + 'px';
             gameContainer.style.height = canvas.height + 'px';
 
+            // On small or sideways screens, shrink the whole board so none of it is cut off.
+            const stage = document.getElementById('stage-wrapper');
+            const fit = stage.clientHeight ? Math.min(1, stage.clientWidth / (gameContainer.offsetWidth || 1), stage.clientHeight / (gameContainer.offsetHeight || 1)) : 1;
+            gameContainer.style.flexShrink = '0';
+            gameContainer.style.transform = fit < 1 ? 'scale(' + fit.toFixed(3) + ')' : '';
+
             initStarfield();
         }
 

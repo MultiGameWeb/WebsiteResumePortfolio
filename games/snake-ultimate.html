@@ -95,6 +95,7 @@
         #pill-magnet { background: rgba(255, 75, 110, 0.2); border-color: #ff6b8b; color: #ff6b8b; }
         .controls-group {
             display: flex;
+            flex-wrap: wrap;
             gap: 6px;
             align-items: center;
         }
@@ -584,6 +585,12 @@
             canvas.height = bh;
             gameContainer.style.width = bw + 'px';
             gameContainer.style.height = bh + 'px';
+
+            // On small or sideways screens, shrink the whole board so none of it is cut off.
+            const stage = document.getElementById('stage-wrapper');
+            const fit = stage.clientHeight ? Math.min(1, stage.clientWidth / (gameContainer.offsetWidth || 1), stage.clientHeight / (gameContainer.offsetHeight || 1)) : 1;
+            gameContainer.style.flexShrink = '0';
+            gameContainer.style.transform = fit < 1 ? 'scale(' + fit.toFixed(3) + ')' : '';
 
             baseThickness = Math.round(TILE_SIZE * 0.76);
             maxThickness = Math.round(TILE_SIZE * 1.18);
