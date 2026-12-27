@@ -126,7 +126,6 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
     <div class="lbl">BATTLEFIELD</div><div class="row" id="mapRow"></div>
     <div class="lbl">DIFFICULTY</div><div class="row" id="diffRow"></div>
     <div class="lbl">VIEW</div><div class="row" id="viewRow"></div>
-    <div class="lbl">AIMING</div><div class="row" id="aimRow"></div>
     <button class="go" id="startBtn" type="button">💥 START BATTLE</button>
     <p class="help">3D view: ↑/W forward · ↓/S back · ←→/AD turn. Top view: the keys move the tank that way. Mouse aims · click or Space fires · right-drag or Q/E looks around · + − or the wheel zooms · C changes view (3D, soldier, top) · N full map (or tap the radar) · P pause · M sound<br>Phone: push the round stick on the left to drive. Swipe on the right to aim, then press FIRE (you can also drag your finger while holding FIRE). Red arrows show where attackers are. Slide the side bar up to zoom in, down to zoom out.<br>Auto run: drag the stick far up onto 🔒 (or tap 🔒, or press R) to keep driving. Swipe on the right to drive where you look, or push the stick left and right. Dragging FIRE aims without turning. Pull back or tap 🔒 to stop.</p>
   </div>
@@ -214,7 +213,7 @@ const UPGRADES={
 };
 
 const saved=store.get('tankarena-settings',{})||{};
-const settings={map:MAPS[saved.map]?saved.map:'village',view:saved.view==='top'||saved.view==='soldier'?saved.view:'chase',aim:saved.aim==='auto'?'auto':'manual',diff:DIFFS[saved.diff]?saved.diff:'medium',muted:!!saved.muted,
+const settings={map:MAPS[saved.map]?saved.map:'village',view:saved.view==='top'||saved.view==='soldier'?saved.view:'chase',diff:DIFFS[saved.diff]?saved.diff:'medium',muted:!!saved.muted,
   zoom:typeof saved.zoom==='number'&&saved.zoom>=0&&saved.zoom<=1?saved.zoom:.7};
 const saveSettings=()=>store.set('tankarena-settings',settings);
 const bestKey=()=>'tankarena-best-'+settings.diff;
@@ -1422,7 +1421,8 @@ function placeLock(x,y){
 // Top view: the direction the player last pointed the gun (null = straight ahead).
 let aimDir=null,aimId=null,aimMoved=false;
 const aimStart={x:0,y:0};
-const manualAim=()=>settings.aim==='manual'&&!mouseAim;
+// Aiming with the keys or a finger, not a mouse pointer.
+const manualAim=()=>!mouseAim;
 // Finger movement across the screen, as an angle of the turret.
 const swing=dx=>dx*2.8/Math.max(320,window.innerWidth);
 function dragAim(dx,dy){
@@ -1475,7 +1475,7 @@ canvas.addEventListener('pointerdown',e=>{
   }else if(behind()&&lookId===null&&e.clientX>window.innerWidth*.55){
     lookId=e.pointerId;lookX=e.clientX;
     try{canvas.setPointerCapture(e.pointerId);}catch(_){}
-  }else if(settings.view==='top'&&settings.aim==='manual'&&aimId===null&&e.clientX>window.innerWidth*.55){
+  }else if(settings.view==='top'&&aimId===null&&e.clientX>window.innerWidth*.55){
     mouseAim=false;aimId=e.pointerId;aimMoved=false;aimStart.x=e.clientX;aimStart.y=e.clientY;
     try{canvas.setPointerCapture(e.pointerId);}catch(_){}
   }else if(stickId===null){
@@ -1489,7 +1489,7 @@ canvas.addEventListener('pointerdown',e=>{
 canvas.addEventListener('pointermove',e=>{
   if(e.pointerId===lookId){
     const dx=e.clientX-lookX;
-    if(e.pointerType!=='mouse'&&settings.aim==='manual'){mouseAim=false;lookYaw=wrapAngle(lookYaw-swing(dx));}
+    if(e.pointerType!=='mouse'){mouseAim=false;lookYaw=wrapAngle(lookYaw-swing(dx));}
     else lookYaw=wrapAngle(lookYaw-dx*5/Math.max(320,window.innerWidth));
     lookX=e.clientX;lookWait=2.5;
     if(autoRun)runDir=wrapAngle(camYaw+lookYaw);
@@ -1533,7 +1533,7 @@ canvas.addEventListener('contextmenu',e=>e.preventDefault());
   let finger=null,fromX=0,fromY=0,lastX=0;
   b.addEventListener('pointerdown',e=>{e.preventDefault();mouseAim=false;set(true);finger=e.pointerId;fromX=lastX=e.clientX;fromY=e.clientY;try{b.setPointerCapture(e.pointerId);}catch(_){}});
   b.addEventListener('pointermove',e=>{
-    if(e.pointerId!==finger||!fireHeld||settings.aim!=='manual')return;
+    if(e.pointerId!==finger||!fireHeld)return;
     if(behind()){lookYaw=wrapAngle(lookYaw-swing(e.clientX-lastX));lookWait=2.5;}
     else dragAim(e.clientX-fromX,e.clientY-fromY);
     lastX=e.clientX;
@@ -1701,8 +1701,7 @@ function updateShells(dt){
       removeShell(i);continue;
     }
     if(s.friendly){
-      // Aiming by hand on a small screen is hard, so those shells have a little more width.
-      const e=enemies.find(o=>!s.hit.has(o)&&Math.hypot(s.x-o.x,s.z-o.z)<o.radius+(settings.aim==='manual'?.7:.3));
+      const e=enemies.find(o=>!s.hit.has(o)&&Math.hypot(s.x-o.x,s.z-o.z)<o.radius+.3);
       if(e){
         s.hit.add(e);e.hp-=s.damage;
         popText(e.x,e.z,'-'+Math.round(s.damage),'hit');clank(.09,950,heard(e.x,e.z).pan);buzz(15);
@@ -1849,7 +1848,7 @@ function aimReach(){
     if(t0<=t1)far=Math.min(far,t0);
   }
   for(const e of enemies){
-    const ahead=(e.x-x)*dx+(e.z-z)*dz,side=Math.abs((e.x-x)*dz-(e.z-z)*dx),r=e.radius+(settings.aim==='manual'?.7:.3);
+    const ahead=(e.x-x)*dx+(e.z-z)*dz,side=Math.abs((e.x-x)*dz-(e.z-z)*dx),r=e.radius+.3;
     if(ahead<=0||side>=r)continue;
     const near=Math.max(0,ahead-Math.sqrt(r*r-side*side));
     if(near<far){far=near;enemy=true;}
@@ -1873,7 +1872,7 @@ function makeSight(){
   return {group,paint,dashes,ring};
 }
 function updateSight(){
-  const on=state==='playing'&&player.down<=0&&(settings.aim==='manual'||mouseAim);
+  const on=state==='playing'&&player.down<=0;
   // The arena is rebuilt when it grows, so the sight is made again in the new scene.
   if(!sight||sight.group.parent!==scene)sight=makeSight();
   sight.group.visible=on;
@@ -1889,14 +1888,6 @@ function updateSight(){
   const fx=player.x+aim.dx*aim.far,fz=player.z+aim.dz*aim.far;
   sight.ring.position.set(fx,groundY(fx,fz)+1.9,fz);
   sight.ring.scale.setScalar(camera.position.distanceTo(sight.ring.position)*(aim.enemy?.07:.048)*camera.fov/52);
-}
-function nearestTarget(){
-  let pick=null,bestD=1e9;
-  for(const e of enemies){
-    const d=Math.hypot(e.x-player.x,e.z-player.z)+(clearShot(player.x,player.z,e.x,e.z)?0:200);
-    if(d<bestD){bestD=d;pick=e;}
-  }
-  return pick;
 }
 function updatePlayer(dt){
   const p=player,k=c=>keys[c]?1:0;
@@ -1946,9 +1937,6 @@ function updatePlayer(dt){
   let want=null;
   if(mouseAim){
     if(aimHit())want=Math.atan2(aimPoint.x-p.x,aimPoint.z-p.z);
-  }else if(settings.aim==='auto'){
-    const target=nearestTarget();
-    want=target?Math.atan2(target.x-p.x,target.z-p.z):p.h;
   }else{
     // By hand: where the camera looks in the 3D view, where the finger pointed from above.
     want=behind()?wrapAngle(camYaw+lookYaw):aimDir===null?p.h:aimDir;
@@ -2351,7 +2339,6 @@ function choiceRow(id,list,key,after){
 choiceRow('mapRow',MAPS,'map',()=>buildWorld());
 choiceRow('diffRow',DIFFS,'diff');
 choiceRow('viewRow',VIEWS,'view');
-choiceRow('aimRow',{manual:{name:'🎯 I aim'},auto:{name:'🤖 Auto aim'}},'aim');
 $('startBtn').addEventListener('click',startGame);
 $('againBtn').addEventListener('click',startGame);
 $('restartBtn').addEventListener('click',startGame);
