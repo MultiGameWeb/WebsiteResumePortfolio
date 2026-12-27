@@ -298,6 +298,8 @@
             margin-top: 14px;
             width: 100%;
         }
+        /* Short screens: leave out the written tips so the start button stays on screen. */
+        @media (max-height: 480px) { #intro-modal .guide-list { display: none; } }
     </style>
 </head>
 <body>
