@@ -897,5 +897,8 @@
     try { await navigator.clipboard.writeText(state.token); status('Wallet code copied ✓', 'ok'); } catch { status('Select the code and copy it.', 'error'); }
   });
 
+  // The Reels & YouTube tools (creator.js) work on the finished parts.
+  window.SiteCraftVoiceJob = () => state.job;
+
   init();
 })();

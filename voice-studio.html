@@ -17,7 +17,7 @@
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Sora:wght@600;700;800&family=Noto+Sans+Telugu:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="global.css">
 <link rel="stylesheet" href="site-navigation.css">
-<link rel="stylesheet" href="voice-studio/voice.css?v=7">
+<link rel="stylesheet" href="voice-studio/voice.css?v=8">
 </head>
 <body class="vs-page">
 
@@ -147,6 +147,19 @@
       <button type="button" class="vs-btn ghost" id="reportToggle">🚩 Report</button>
       <button type="button" class="vs-btn ghost" id="clearJob" hidden title="Remove these parts from this device">🗑 Clear</button>
      </div>
+     <div class="vs-creator" id="creatorBox">
+      <strong>Reels &amp; YouTube</strong>
+      <div class="vs-creator-row">
+       <label for="speed">Speed</label>
+       <select id="speed"><option value="0.9">0.9x slower</option><option value="1" selected>1x normal</option><option value="1.1">1.1x</option><option value="1.15">1.15x reels</option><option value="1.25">1.25x fast</option></select>
+      </div>
+      <div class="vs-creator-row"><label for="music">Music</label><input id="music" type="file" accept="audio/*"></div>
+      <div class="vs-creator-row"><label for="musicVolume">Volume</label><input id="musicVolume" type="range" min="3" max="50" value="15"><span id="musicVolumeValue">15%</span></div>
+      <div class="vs-result-actions"><button type="button" class="vs-btn small primary" id="makeAudio">⬇ Download audio</button><button type="button" class="vs-btn small" id="makeSrt">⬇ Captions (.srt)</button></div>
+      <audio id="creatorPlayer" controls preload="none" hidden></audio>
+      <p class="vs-status" id="creatorStatus" role="status" aria-live="polite"></p>
+      <p class="vs-hint">Free: no words used. Use only music you are allowed to use, or Instagram and YouTube may mute your video.</p>
+     </div>
      <form class="vs-report" id="reportForm" hidden>
       <label class="vs-label" for="reportReason">What is wrong?</label>
       <select id="reportReason">
@@ -183,6 +196,7 @@
 </main>
 
 <script src="site-navigation.js"></script>
-<script src="voice-studio/voice.js?v=7" defer></script>
+<script src="voice-studio/voice.js?v=8" defer></script>
+<script src="voice-studio/creator.js?v=1" defer></script>
 </body>
 </html>

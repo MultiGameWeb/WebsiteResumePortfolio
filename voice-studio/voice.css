@@ -123,3 +123,9 @@ textarea:focus,select:focus,input:focus{outline:2px solid rgba(245,158,11,.7);ou
 .vs-cast-row strong{overflow-wrap:anywhere}
 .vs-cast-row select{padding:8px;font-size:14px;min-width:0}
 @media(max-width:520px){.vs-cast-row{grid-template-columns:1fr 1fr}.vs-cast-row strong{grid-column:1/-1}}
+.vs-creator{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0;margin-top:14px;padding:12px;border:1px solid var(--vs-line);border-radius:14px;background:var(--vs-panel2)}
+.vs-creator-row{display:flex;gap:10px;align-items:center}
+.vs-creator-row label{flex:0 0 62px;font-size:13px;font-weight:700}
+.vs-creator-row select,.vs-creator-row input{flex:1;min-width:0;width:auto;padding:8px;font-size:14px}
+.vs-creator-row input[type=range]{padding:0}
+.vs-creator .vs-result-actions{margin-top:0}

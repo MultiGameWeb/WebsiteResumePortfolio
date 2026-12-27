@@ -319,3 +319,6 @@ The old "Rs 1,999, 10,000 replies included" and "Rs 599 per 10,000 replies" are 
 
 ## Text to Voice: a voice for each character
 - Start lines with a name (`Ramesh:`, `Suresh:`, `Parrot:`) and each name gets its own voice: adult, child, teen, young, senior or an animal, with four female and four male voices. Names are not read out. Long dialogues are made in parts of up to 10 lines and can be merged.
+
+## Text to Voice: Reels & YouTube tools
+- After a voice is made: change speed (0.9x to 1.25x, same pitch), mix in your own background music, and download SRT captions. All in the browser, no words used. Caption timing is estimated from the audio and its pauses.
