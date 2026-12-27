@@ -128,7 +128,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
     <div class="lbl">VIEW</div><div class="row" id="viewRow"></div>
     <div class="lbl">AIMING</div><div class="row" id="aimRow"></div>
     <button class="go" id="startBtn" type="button">💥 START BATTLE</button>
-    <p class="help">3D view: ↑/W forward · ↓/S back · ←→/AD turn. Top view: the keys move the tank that way. Mouse aims · click or Space fires · right-drag or Q/E looks around · + − or the wheel zooms · C changes view (3D, soldier, top) · N full map (or tap the radar) · P pause · M sound<br>Phone: push the round stick on the left to drive. Swipe on the right to aim, then press FIRE (you can also drag your finger while holding FIRE). Red arrows show where attackers are. Slide the side bar up to zoom in, down to zoom out.<br>Auto run: drag the stick far up onto 🔒 (or tap 🔒, or press R) to keep driving. Steer left and right as you go; pull back or tap 🔒 to stop.</p>
+    <p class="help">3D view: ↑/W forward · ↓/S back · ←→/AD turn. Top view: the keys move the tank that way. Mouse aims · click or Space fires · right-drag or Q/E looks around · + − or the wheel zooms · C changes view (3D, soldier, top) · N full map (or tap the radar) · P pause · M sound<br>Phone: push the round stick on the left to drive. Swipe on the right to aim, then press FIRE (you can also drag your finger while holding FIRE). Red arrows show where attackers are. Slide the side bar up to zoom in, down to zoom out.<br>Auto run: drag the stick far up onto 🔒 (or tap 🔒, or press R) to keep driving. Swipe on the right to drive where you look, or push the stick left and right. Dragging FIRE aims without turning. Pull back or tap 🔒 to stop.</p>
   </div>
 </div>
 
@@ -1407,6 +1407,8 @@ let autoRun=false,runDir=0,runArmed=false;
 function setRun(on){
   if(autoRun===on)return;
   autoRun=on;
+  // While locked the view does not follow the hull, so hand it back pointing the same way.
+  if(!on&&player){lookYaw=wrapAngle(camYaw+lookYaw-player.h);camYaw=player.h;}
   const b=$('runLock');b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));
   if(on&&player)runDir=player.h;
   if(state==='playing'){showBanner(on?'AUTO RUN 🔒':'AUTO RUN OFF',.8);tone(on?520:780,on?780:520,.12,.07,'square');}
@@ -1490,6 +1492,7 @@ canvas.addEventListener('pointermove',e=>{
     if(e.pointerType!=='mouse'&&settings.aim==='manual'){mouseAim=false;lookYaw=wrapAngle(lookYaw-swing(dx));}
     else lookYaw=wrapAngle(lookYaw-dx*5/Math.max(320,window.innerWidth));
     lookX=e.clientX;lookWait=2.5;
+    if(autoRun)runDir=wrapAngle(camYaw+lookYaw);
     return;
   }
   if(e.pointerId===aimId){if(dragAim(e.clientX-aimStart.x,e.clientY-aimStart.y))aimMoved=true;return;}
@@ -1912,7 +1915,11 @@ function updatePlayer(dt){
     const turn=clamp(right-left+stick.x*Math.abs(stick.x),-1,1);
     // While locked, the stick only steers; pulling it back lets go.
     if(autoRun){if(down||stick.y>.5)setRun(false);else drive=1;}
-    p.h=wrapAngle(p.h-turn*2.5*dt);
+    if(autoRun){
+      // The stick turns the drive and the view together; a swipe turns the drive to where you look.
+      runDir=wrapAngle(runDir-turn*2.5*dt);camYaw=wrapAngle(camYaw-turn*2.5*dt);
+      p.h=wrapAngle(turnToward(p.h,runDir,2.5*dt));
+    }else p.h=wrapAngle(p.h-turn*2.5*dt);
     if(Math.abs(drive)>.1){
       const v=p.speed*(drive>0?drive:drive*.7)*climb(p.x,p.z,Math.sin(p.h)*Math.sign(drive),Math.cos(p.h)*Math.sign(drive));
       p.x+=Math.sin(p.h)*v*dt;p.z+=Math.cos(p.h)*v*dt;moving=true;
@@ -2093,8 +2100,8 @@ function updateCamera(dt,snap){
   const tall=Math.max(0,1-camera.aspect);
   camZoom=snap?settings.zoom:camZoom+(settings.zoom-camZoom)*(1-Math.exp(-9*dt));
   const turning=(keys.KeyE?1:0)-(keys.KeyQ?1:0);
-  if(turning){lookYaw=wrapAngle(lookYaw-turning*2.6*dt);lookWait=2.5;}
-  else if(lookId===null&&!manualAim()){if(lookWait>0)lookWait-=dt;else lookYaw*=Math.exp(-3*dt);}
+  if(turning){lookYaw=wrapAngle(lookYaw-turning*2.6*dt);lookWait=2.5;if(autoRun)runDir=wrapAngle(camYaw+lookYaw);}
+  else if(lookId===null&&!manualAim()&&!autoRun){if(lookWait>0)lookWait-=dt;else lookYaw*=Math.exp(-3*dt);}
   kick*=Math.exp(-11*dt);
   // How far off the camera sits: 1 at the usual zoom (.7), further below it, closer above.
   const far=camZoom<.7?Math.pow(4,(.7-camZoom)/.7):Math.pow(.55,(camZoom-.7)/.3);
@@ -2109,7 +2116,7 @@ function updateCamera(dt,snap){
   if(Math.abs(camera.fov-fov)>.05){camera.fov=snap?fov:camera.fov+(fov-camera.fov)*k;camera.updateProjectionMatrix();}
   if(settings.view==='soldier'){
     // Head out of the hatch: the soldier's own eyes, over the gun.
-    camYaw=snap?player.h:camYaw+wrapAngle(player.h-camYaw)*(1-Math.exp(-5*dt));
+    if(!autoRun)camYaw=snap?player.h:camYaw+wrapAngle(player.h-camYaw)*(1-Math.exp(-5*dt));
     const yaw=camYaw+lookYaw,sin=Math.sin(yaw),cos=Math.cos(yaw),back=4.6+kick*.6;
     const x=player.x-sin*back+jx*.3,z=player.z-cos*back+jz*.3;
     const eye=Math.max(under+5.3,groundY(x,z)+2.5)+kick*.12;
@@ -2118,7 +2125,7 @@ function updateCamera(dt,snap){
     camera.lookAt(player.x+sin*20,under+1.2+rise,player.z+cos*20);
     camFocus.set(player.x+sin*14,under,player.z+cos*14);
   }else if(settings.view==='chase'){
-    camYaw=snap?player.h:camYaw+wrapAngle(player.h-camYaw)*(1-Math.exp(-5*dt));
+    if(!autoRun)camYaw=snap?player.h:camYaw+wrapAngle(player.h-camYaw)*(1-Math.exp(-5*dt));
     const sin=Math.sin(camYaw+lookYaw),cos=Math.cos(camYaw+lookYaw);
     let back=(17+tall*10)*far,height=(9+tall*7)*far*(1+Math.max(0,far-1)*.2);
     // Climb above a house or a tree that would hide the tank.
