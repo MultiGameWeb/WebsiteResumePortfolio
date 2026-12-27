@@ -162,6 +162,18 @@ body:has(.groups) .footer,body:has(.four-template-grid) .footer{background:rgba(
  #sitecraftGlobalNav .sc-menu a[data-menu-key="ad-videos"]{color:#f5c8ff!important;background:rgba(236,72,153,.10);border-color:rgba(236,72,153,.25)}
 }
 
+/* Laptop widths on inner pages: the full menu plus Back and Home does not fit, so those two become
+   icon buttons and the spacing tightens. The menu wraps rather than ever covering another button. */
+@media(min-width:1280px){#sitecraftGlobalNav .sc-menu{flex-wrap:wrap;min-width:0}}
+@media(min-width:1280px) and (max-width:1499px){
+ #sitecraftGlobalNav .sc-nav-inner:has(.sc-actions){width:calc(100% - 24px);gap:10px}
+ #sitecraftGlobalNav .sc-nav-inner:has(.sc-actions) .sc-action{width:36px;justify-content:center;padding:0;font-size:16px}
+ #sitecraftGlobalNav .sc-nav-inner:has(.sc-actions) .sc-action-label{display:none}
+ #sitecraftGlobalNav .sc-nav-inner:has(.sc-actions) .sc-menu a{padding-inline:5px}
+ #sitecraftGlobalNav .sc-nav-inner:has(.sc-actions) .sc-get-started{padding-inline:12px}
+}
+@media(min-width:1280px) and (max-width:1359px){#sitecraftGlobalNav .sc-nav-inner:has(.sc-actions) .sc-menu a{font-size:11px}}
+
 /* Light panels inside the dark pages (builder form, checkout questions, success card): the dark-theme
    ghost buttons and eyebrows were light-on-light there (e.g. Reset details, Open preview, Admin panel). */
 body:not(:has(.app)):not(:has(.app-shell)):not(:has(.pm-app)):not(.cb-page) :is(.builder-panel,.success-card,.setup-question,.pay-card,.host-card) :where(.btn.ghost,.btn.soft,.btn-ghost){background:#fff!important;color:#1f211c!important;border:1px solid #cfcfc6!important}
