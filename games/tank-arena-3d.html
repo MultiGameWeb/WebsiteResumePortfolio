@@ -53,11 +53,16 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 #knob{position:absolute;left:40px;top:40px;width:52px;height:52px;border-radius:50%;background:#ffffffc8;box-shadow:0 3px 12px #0008}
 #fireBtn{position:fixed;right:18px;bottom:22px;width:clamp(78px,22vw,104px);height:clamp(78px,22vw,104px);border-radius:50%;border:3px solid #ffffff55;background:#e11d48b0;font-size:16px;font-weight:900;touch-action:none;z-index:5}
 #fireBtn.on{background:#fb7185}
+/* Locks the drive on, as in battle royale games. */
+#runLock{position:fixed;left:62px;bottom:190px;width:52px;height:52px;border-radius:50%;border:2px solid #ffffff70;background:#0b0f1d99;color:#fff;font-size:18px;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;z-index:4;touch-action:none}
+#runLock small{font-size:8px;font-weight:900;letter-spacing:.5px}
+#runLock.arm{background:#facc15;color:#111;border-color:#fff;transform:scale(1.25)}
+#runLock.on{background:#16a34a;border-color:#bbf7d0}
 /* The ring around FIRE fills as the gun reloads. */
 #fireBtn::after{content:'';position:absolute;inset:-10px;border-radius:50%;pointer-events:none;background:conic-gradient(#fde047 calc(var(--load,1)*360deg),#ffffff26 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px))}
 .pop{position:fixed;left:0;top:0;pointer-events:none;font-size:18px;font-weight:900;text-shadow:0 2px 4px #000,0 0 8px #000a;white-space:nowrap}
 .pop.hit{color:#fff}.pop.kill{color:#fde047;font-size:26px}
-#stickHint{left:14px;bottom:172px;font-size:11px;font-weight:800;color:#fff}
+#stickHint{left:14px;bottom:250px;font-size:11px;font-weight:800;color:#fff}
 #zoomBar{position:fixed;right:10px;top:max(212px,32%);height:min(220px,32vh);width:44px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0;border-radius:22px;border:1px solid #ffffff2e;background:#0b0f1d8c;touch-action:none;cursor:ns-resize;z-index:5}
 #zoomBar b{font-size:17px;line-height:1;text-shadow:0 2px 6px #000a}
 #zoomTrack{position:relative;flex:1;width:6px;margin:8px 0;border-radius:9px;background:#ffffff33}
@@ -77,7 +82,8 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
  .cards{grid-template-columns:repeat(3,1fr)}.upg{flex-direction:column;text-align:center;padding:7px}.upg b{min-width:0}
  #radar{width:74px;height:74px;top:76px}#banner{top:20%}
  #fireBtn{width:86px;height:86px;right:14px;bottom:14px}#hpBox{width:170px}
- #tools{flex-direction:row;top:70px}#stickHint{bottom:166px}
+ #tools{flex-direction:row;top:70px}#stickHint{bottom:224px}
+ #runLock{bottom:168px;width:46px;height:46px}
  #zoomBar{right:92px;top:78px;bottom:108px;height:auto;padding:3px 0;gap:0}#zoomBar b{font-size:14px}#zoomTrack{margin:9px 0}
 }
 </style>
@@ -105,19 +111,20 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 <div id="touch" hidden>
   <div class="hud" id="stickHint">Left: drive · right: swipe to aim, then FIRE</div>
   <div id="stick"><b style="transform:translateY(-52px)">▲</b><b style="transform:translateY(52px)">▼</b><b style="transform:translateX(-52px)">◀</b><b style="transform:translateX(52px)">▶</b><div id="knob"></div></div>
+  <button id="runLock" type="button" aria-pressed="false" aria-label="Lock driving">🔒<small>AUTO</small></button>
   <button id="fireBtn" type="button">FIRE</button>
 </div>
 
 <div class="overlay" id="menu">
   <div class="panel">
     <h1>TANK ARENA 3D</h1>
-    <p class="sub">3 lives. It starts easy; each wave brings more attackers to a bigger battlefield. Pick an upgrade after each one; a boss arrives every 5th wave.</p>
+    <p class="sub">3 lives. It starts easy; each wave brings more attackers, on a huge battlefield. Pick an upgrade after each one; a boss arrives every 5th wave.</p>
     <div class="lbl">BATTLEFIELD</div><div class="row" id="mapRow"></div>
     <div class="lbl">DIFFICULTY</div><div class="row" id="diffRow"></div>
     <div class="lbl">VIEW</div><div class="row" id="viewRow"></div>
     <div class="lbl">AIMING</div><div class="row" id="aimRow"></div>
     <button class="go" id="startBtn" type="button">💥 START BATTLE</button>
-    <p class="help">3D view: ↑/W forward · ↓/S back · ←→/AD turn. Top view: the keys move the tank that way. Mouse aims · click or Space fires · right-drag or Q/E looks around · + − or the wheel zooms · C changes view (3D, soldier, top) · P pause · M sound<br>Phone: push the round stick on the left to drive. Swipe on the right to aim, then press FIRE (you can also drag your finger while holding FIRE). Red arrows show where attackers are. Slide the side bar up to zoom in, down to zoom out.</p>
+    <p class="help">3D view: ↑/W forward · ↓/S back · ←→/AD turn. Top view: the keys move the tank that way. Mouse aims · click or Space fires · right-drag or Q/E looks around · + − or the wheel zooms · C changes view (3D, soldier, top) · P pause · M sound<br>Phone: push the round stick on the left to drive. Swipe on the right to aim, then press FIRE (you can also drag your finger while holding FIRE). Red arrows show where attackers are. Slide the side bar up to zoom in, down to zoom out.<br>Auto run: drag the stick far up onto 🔒 (or tap 🔒, or press R) to keep driving. Steer left and right as you go; pull back or tap 🔒 to stop.</p>
   </div>
 </div>
 
@@ -161,11 +168,9 @@ const store={
 };
 
 /* ---------- Game data ---------- */
-const CELL=4, DT=1/60, MAXGRID=96, MAXLIVES=5;
-// Half the width of the arena. It grows as the waves go on.
-let HALF=144, GRID=HALF*2/CELL;
-const sizeFor=w=>w>=8?192:w>=4?168:144;
-function setSize(half){HALF=half;GRID=half*2/CELL;}
+const CELL=4, DT=1/60, MAXGRID=180, MAXLIVES=5;
+// Half the width of the battlefield: far bigger than one fight needs, to roam about in.
+const HALF=360, GRID=HALF*2/CELL;
 const MAPS={
   village:{name:'🌳 Village',sky:['#3f82d8','#cfe6fb'],ground:'#6c9c43',speck:'#8dbb56',path:'#bb9d6d',wall:0x9a9da6,house:[0xf4ead5,0xe9c29c,0xd3dde8],roof:[0xc0392b,0xd35400,0x6c4a8a],leaf:[0x3d7a31,0x5b9b3b],trees:'round',rock:0x8f8c86,mount:['#4f8a3c','#77735f','#c9c6bb'],sun:0xfff2d8,sunPower:.75,hemi:.5},
   desert:{name:'🏜️ Desert',sky:['#5a93d8','#f4dcb0'],ground:'#cc9d55',speck:'#a57a39',path:'#e2bd80',wall:0x9b6c42,house:[0xdcab70,0xc98f55,0xe6c08a],roof:[0x9a6b3f,0x8a5a33],flat:true,leaf:[0x4f8a45,0x66a152],trees:'cactus',rock:0xa56f42,mount:['#b9814b','#9d6238','#dcae7a'],sun:0xfff0d0,sunPower:.72,hemi:.5},
@@ -212,7 +217,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,PHONE?1.35:1.75));
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 $('view').appendChild(renderer.domElement);
-const camera=new THREE.PerspectiveCamera(52,1,1,1600);
+const camera=new THREE.PerspectiveCamera(52,1,1,2600);
 function resize(){
   const w=window.innerWidth||1,h=window.innerHeight||1;
   renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();
@@ -543,16 +548,19 @@ function skyTexture(def){
 }
 /* ---------- The ground of the arena ---------- */
 // Hills and valleys, kept in a grid of heights that tanks, shells and buildings all stand on.
-const STEP=3;
+const STEP=4;
 let heights=null,cells=0;
 // Two dirt roads.
-const roadGap=(x,z)=>Math.min(Math.abs(z-12*Math.sin(x*.021)-5*Math.sin(x*.047)),Math.abs(x-16*Math.sin(z*.017+1)+16*Math.sin(1)));
+const everyRoad=v=>Math.abs(v-240*Math.round(v/240));
+const roadGap=(x,z)=>Math.min(everyRoad(z-12*Math.sin(x*.021)-5*Math.sin(x*.047)),everyRoad(x-16*Math.sin(z*.017+1)+16*Math.sin(1)));
 function hillBase(x,z){
   const big=smooth(.4,.8,noise2(x/46+3.7,z/46+1.2)),mid=noise2(x/21+11,z/21+5);
-  let h=big*13+mid*mid*3.6;
+  // A few great hills stand among the small ones.
+  const great=smooth(.6,.88,noise2(x/120+31,z/120+57));
+  let h=big*13+mid*mid*3.6+great*22;
   // Level where the battle starts, along the walls and in the valleys of the streams.
   h*=smooth(10,34,Math.hypot(x,z))*smooth(1,22,HALF-Math.max(Math.abs(x),Math.abs(z)));
-  for(const base of STREAMS)h*=smooth(6.5,28,Math.abs(z-streamZ(x,base)));
+  for(const base of STREAMS)h*=smooth(7.5,32,Math.abs(z-streamZ(x,base)));
   return h*(.55+.45*smooth(2,18,roadGap(x,z)));
 }
 function makeHeights(pads){
@@ -572,7 +580,7 @@ function makeHeights(pads){
         const k=j*n+i;heights[k]+=(level-heights[k])*(1-smooth(3.2,reach,d));
       }
   }
-  for(let j=0;j<n;j++)for(let i=0;i<n;i++)heights[j*n+i]*=smooth(6.5,10,streamGap(at(i),at(j)))*smooth(0,6,HALF-Math.max(Math.abs(at(i)),Math.abs(at(j))));
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++)heights[j*n+i]*=smooth(7.5,11.5,streamGap(at(i),at(j)))*smooth(0,6,HALF-Math.max(Math.abs(at(i)),Math.abs(at(j))));
 }
 function groundY(x,z){
   if(!heights||Math.abs(x)>=HALF||Math.abs(z)>=HALF)return 0;
@@ -590,22 +598,8 @@ function lean(object,x,z,yaw){
 // Slower uphill, faster downhill.
 const climb=(x,z,dx,dz)=>clamp(1-(groundY(x+dx*2,z+dz*2)-groundY(x,z))*.42,.62,1.3)*(inStream(x,z)?.8:1);
 function buildGround(def){
-  const n=cells+1,pos=[],col=[],uv=[],idx=[];
+  const n=cells+1,size=HALF*2/cells,PIECE=30;
   const ground=new THREE.Color(def.ground),path=new THREE.Color(def.path),high=new THREE.Color(def.speck),dark=ground.clone().multiplyScalar(.62),c=new THREE.Color();
-  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
-    const x=-HALF+i*HALF*2/cells,z=-HALF+j*HALF*2/cells,h=heights[j*n+i];
-    const steep=Math.hypot(groundY(x+2,z)-groundY(x-2,z),groundY(x,z+2)-groundY(x,z-2))/4;
-    c.copy(ground).lerp(high,smooth(2,13,h)*.8).lerp(dark,smooth(.16,.6,steep));
-    c.lerp(path,1-smooth(3,7,roadGap(x,z)));
-    c.multiplyScalar(.9+noise2(x/9,z/9)*.2);
-    pos.push(x,h,z);col.push(c.r,c.g,c.b);uv.push(x/26,z/26);
-    if(i<cells&&j<cells){const a=j*n+i,b=a+n;idx.push(a,b,a+1,b,b+1,a+1);}
-  }
-  const g=new THREE.BufferGeometry();
-  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
-  g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
-  g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
-  g.setIndex(idx);g.computeVertexNormals();
   // A tile of small blotches, repeated, so the ground is not one flat colour close up.
   const grain=canvasTexture(256,(q,s)=>{
     q.fillStyle='#ffffff';q.fillRect(0,0,s,s);
@@ -614,8 +608,28 @@ function buildGround(def){
     q.globalAlpha=1;
   });
   grain.wrapS=grain.wrapT=THREE.RepeatWrapping;
-  const land=new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:grain,vertexColors:true}));
-  land.receiveShadow=true;scene.add(land);
+  const paint=new THREE.MeshLambertMaterial({map:grain,vertexColors:true});
+  const height=(i,j)=>heights[clamp(j,0,cells)*n+clamp(i,0,cells)];
+  for(let cj=0;cj<cells;cj+=PIECE)for(let ci=0;ci<cells;ci+=PIECE){
+    const w=Math.min(PIECE,cells-ci),d=Math.min(PIECE,cells-cj),pos=[],nor=[],col=[],uv=[],idx=[];
+    for(let j=cj;j<=cj+d;j++)for(let i=ci;i<=ci+w;i++){
+      const x=-HALF+i*size,z=-HALF+j*size,h=height(i,j);
+      // Slopes are worked out from the heights, so the pieces join without a seam.
+      const sx=(height(i+1,j)-height(i-1,j))/(size*2),sz=(height(i,j+1)-height(i,j-1))/(size*2),len=Math.hypot(sx,1,sz);
+      c.copy(ground).lerp(high,smooth(2,15,h)*.8).lerp(dark,smooth(.16,.6,Math.hypot(sx,sz)));
+      c.lerp(path,1-smooth(3,7,roadGap(x,z)));
+      c.multiplyScalar(.9+noise2(x/9,z/9)*.2);
+      pos.push(x,h,z);nor.push(-sx/len,1/len,-sz/len);col.push(c.r,c.g,c.b);uv.push(x/26,z/26);
+      if(i<ci+w&&j<cj+d){const a=(j-cj)*(w+1)+i-ci,b=a+w+1;idx.push(a,b,a+1,b,b+1,a+1);}
+    }
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
+    g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+    g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    g.setIndex(idx);
+    const land=new THREE.Mesh(g,paint);land.receiveShadow=true;scene.add(land);
+  }
 }
 
 /* ---------- Land and water ---------- */
@@ -637,9 +651,9 @@ function hillAt(def,x,z){
   if(ring>0){
     const ridge=(sx,o)=>1-Math.abs(noise2(x/sx+o,z/sx+o)*2-1);
     const peak=ridge(105,3)*.62+ridge(52,17)*.28+ridge(23,31)*.1;
-    high=ring*(10+Math.pow(peak,2.6)*118);
+    high=ring*(14+Math.pow(peak,2.6)*175);
     // Desert mountains are flat-topped, in steps.
-    if(def.flat){const step=24,k=high/step,f=k-Math.floor(k);high=(Math.floor(k)+smooth(.62,.95,f))*step;}
+    if(def.flat){const step=34,k=high/step,f=k-Math.floor(k);high=(Math.floor(k)+smooth(.62,.95,f))*step;}
   }
   return low+high;
 }
@@ -697,13 +711,23 @@ function buildRiver(kit,def){
     const built=bake(g,false);built.position.set(Math.cos(a)*r,0,Math.sin(a)*r);built.rotation.y=-a;scene.add(built);
   });
 }
+const RANGE_MESH={around:384,rings:46,inner:HALF+26,outer:HALF+368};
+const rangeHeight=(def,a,r)=>{const h=hillAt(def,Math.cos(a)*r,Math.sin(a)*r);return h>.05?h-.12:-.6;};
+// Height of the drawn mountainside at (x,z): between its corners, as the triangles lie.
+function onRange(def,x,z){
+  const {around,rings,inner,outer}=RANGE_MESH,turn=Math.PI*2/around,step=(outer-inner)/rings;
+  const a=(Math.atan2(z,x)+Math.PI*2)%(Math.PI*2),r=clamp(Math.hypot(x,z),inner,outer-.01);
+  const i=Math.floor(a/turn),j=Math.floor((r-inner)/step),u=a/turn-i,v=(r-inner)/step-j;
+  const at=(di,dj)=>rangeHeight(def,(i+di)*turn,inner+(j+dj)*step);
+  return u+v<=1?at(0,0)+(at(1,0)-at(0,0))*u+(at(0,1)-at(0,0))*v:at(1,1)+(at(0,1)-at(1,1))*(1-u)+(at(1,0)-at(1,1))*(1-v);
+}
 function buildMountains(def){
-  const around=288,rings=46,inner=HALF+26,outer=HALF+368;
+  const {around,rings,inner,outer}=RANGE_MESH;
   const low=new THREE.Color(def.mount[0]),mid=new THREE.Color(def.mount[1]),top=new THREE.Color(def.mount[2]);
   const pos=[],idx=[];
   for(let j=0;j<=rings;j++)for(let i=0;i<=around;i++){
-    const a=i/around*Math.PI*2,r=inner+(outer-inner)*j/rings,x=Math.cos(a)*r,z=Math.sin(a)*r,h=hillAt(def,x,z);
-    pos.push(x,h>.05?h-.12:-.6,z);
+    const a=i/around*Math.PI*2,r=inner+(outer-inner)*j/rings;
+    pos.push(Math.cos(a)*r,rangeHeight(def,a,r),Math.sin(a)*r);
     if(i<around&&j<rings){const k=j*(around+1)+i;idx.push(k,k+1,k+around+1,k+1,k+around+2,k+around+1);}
   }
   const g=new THREE.BufferGeometry();
@@ -713,8 +737,8 @@ function buildMountains(def){
   const normal=g.attributes.normal,col=[],c=new THREE.Color();
   for(let v=0;v<normal.count;v++){
     const x=pos[v*3],h=pos[v*3+1],z=pos[v*3+2],n=noise2(x/11,z/11),steep=1-Math.abs(normal.getY(v));
-    c.copy(low).lerp(mid,Math.max(smooth(24,52,h+n*16),smooth(.22,.45,steep)*smooth(6,20,h)));
-    c.lerp(top,smooth(64,82,h+n*24-steep*18));
+    c.copy(low).lerp(mid,Math.max(smooth(34,76,h+n*22),smooth(.22,.45,steep)*smooth(8,28,h)));
+    c.lerp(top,smooth(94,122,h+n*34-steep*26));
     c.multiplyScalar(.86+n*.28+(def.flat?Math.sin(h*.55)*.08:0));
     col.push(c.r,c.g,c.b);
   }
@@ -724,7 +748,7 @@ function buildMountains(def){
   const farPos=[],farCol=[],farIdx=[],haze=new THREE.Color(def.sky[1]),body=mid.clone().lerp(haze,.55),tip=top.clone().lerp(haze,.45);
   for(let i=0;i<=180;i++){
     const a=i/180*Math.PI*2,x=Math.cos(a)*(HALF+395),z=Math.sin(a)*(HALF+395);
-    const n=(1-Math.abs(noise2(x/120+40,z/120+40)*2-1))*.7+(1-Math.abs(noise2(x/45,z/45)*2-1))*.3,h=45+n*n*110;
+    const n=(1-Math.abs(noise2(x/170+40,z/170+40)*2-1))*.7+(1-Math.abs(noise2(x/65,z/65)*2-1))*.3,h=70+n*n*165;
     farPos.push(x,-2,z,x,h*.68,z,x,h,z);
     farCol.push(body.r,body.g,body.b,body.r,body.g,body.b,tip.r,tip.g,tip.b);
     if(i<180){const k=i*3;for(const s of [0,1])farIdx.push(k+s,k+3+s,k+1+s,k+3+s,k+4+s,k+1+s);}
@@ -736,19 +760,19 @@ function buildMountains(def){
   scene.add(new THREE.Mesh(fg,new THREE.MeshBasicMaterial({vertexColors:true,fog:false,side:THREE.DoubleSide})));
 }
 // Shallow streams cross the arena. They run in gaps between the cover tiles, and tanks drive through them.
-const STREAMS=[-36,60];
+const STREAMS=[-228,-36,60,204];
 const streamZ=(x,base)=>base+3*Math.sin(x*.05+base)+1.2*Math.sin(x*.13+2);
 const inStream=(x,z)=>Math.abs(x)<HALF&&STREAMS.some(base=>Math.abs(z-streamZ(x,base))<3.4);
 function buildStream(kit,def,rnd,base){
   const points=[],edge=HALF+15,end=edge/Math.pow(1+Math.pow(Math.abs(base)/edge,8),1/8);
-  for(let i=0;i<=200;i++){const x=-end+end*2*i/200;points.push({x,z:streamZ(x,base)});}
+  for(let i=0;i<=360;i++){const x=-end+end*2*i/360;points.push({x,z:streamZ(x,base)});}
   const night=def.night,snow=def.trees==='pine';
   const bed=new THREE.Mesh(strip(points,7.6,.025,12),lambert(new THREE.Color(def.path).multiplyScalar(.7).getHex()));
   const water=new THREE.Mesh(strip(points,6.2,.07,12),new THREE.MeshLambertMaterial({map:waterTexture(night?'#17396e':snow?'#6fabd8':'#3a93d2',night?'#8fb4ff':'#eefaff',.5),emissive:night?0x0a1830:0x0c2233}));
   [bed,water].forEach(m=>{m.material.side=THREE.DoubleSide;m.receiveShadow=true;scene.add(m);});
   // Stones along both edges.
   const stones=new THREE.Group();
-  for(let x=-HALF+2;x<HALF-2;x+=2.2+rnd()*2.5)for(const side of [-1,1]){
+  for(let x=-HALF+2;x<HALF-2;x+=4+rnd()*5)for(const side of [-1,1]){
     if(rnd()<.35)continue;
     const size=.25+rnd()*.4,sx=x+rnd(),sz=streamZ(sx,base)+side*(3.4+rnd()*.5);
     mesh(stones,kit.stone,kit.rock,sx,groundY(sx,sz)+size*.3,sz,size,size*.7,size).rotation.y=rnd()*6.3;
@@ -774,10 +798,10 @@ function buildFalls(kit,def){
   picked.forEach(f=>{
     const cos=Math.cos(f.a),sin=Math.sin(f.a),foot=riverRadius(f.a)+48;
     const path=(from,to,n,sway)=>{const list=[];for(let i=0;i<=n;i++){const r=from+(to-from)*i/n,side=Math.sin(i*.55)*sway*Math.min(1,i/6);list.push({x:cos*r-sin*side,z:sin*r+cos*side});}return list;};
-    const lift=(x,z,p)=>Math.max(hillAt(def,x,z),hillAt(def,p.x,p.z))+1.3;
-    scene.add(new THREE.Mesh(strip(path(f.topR,foot,70,2.2),t=>5+t*6,lift,13),paint));
+    const lift=(x,z,p)=>Math.max(onRange(def,x,z),onRange(def,p.x,p.z))+1.3;
+    scene.add(new THREE.Mesh(strip(path(f.topR,foot,120,2.2),t=>5+t*6,lift,13),paint));
     scene.add(new THREE.Mesh(strip(path(foot,riverRadius(f.a)+3,60,3.5),5,(x,z,p)=>lift(x,z,p)-1,14),stream));
-    const bx=cos*foot,bz=sin*foot,by=hillAt(def,bx,bz);
+    const bx=cos*foot,bz=sin*foot,by=onRange(def,bx,bz);
     const pool=new THREE.Mesh(new THREE.CircleGeometry(9,20),stream);pool.rotation.x=-Math.PI/2;pool.position.set(bx,by+1.6,bz);scene.add(pool);
     for(let i=0;i<6;i++){const s=new THREE.Sprite(mist);s.position.set(bx-sin*(i-2.5)*2.4,by+3+(i%3),bz+cos*(i-2.5)*2.4);s.scale.set(11,8,1);scene.add(s);}
   });
@@ -803,7 +827,7 @@ function buildTemple(kit,def){
 }
 function scatterOutside(kit,def,rnd){
   // Forest beyond the wall, drawn as instances so hundreds of trees stay cheap.
-  const count=PHONE?480:900,dummy=new THREE.Object3D();
+  const count=PHONE?900:1700,dummy=new THREE.Object3D();
   const cactus=def.trees==='cactus',pine=def.trees==='pine';
   const trunk=new THREE.InstancedMesh(kit.trunk,kit.wood,count);
   const crown=new THREE.InstancedMesh(cactus?kit.post:pine?kit.cone:kit.clump,kit.leaves[0],count);
@@ -821,6 +845,7 @@ function scatterOutside(kit,def,rnd){
     else{dummy.position.y=up+3.1*size;dummy.scale.set(1.7*size,1.6*size,1.7*size);}
     dummy.updateMatrix();crown.setMatrixAt(n,dummy.matrix);n++;
   }
+  trunk.frustumCulled=crown.frustumCulled=false;
   scene.add(trunk,crown);
   if(!cactus){
     // A second, higher clump so the far trees are not single balls.
@@ -830,42 +855,103 @@ function scatterOutside(kit,def,rnd){
       at.y+=big.y*(pine?.34:.62);if(!pine)at.x+=big.x*.35;big.multiplyScalar(pine?.68:.66);
       dummy.position.copy(at);dummy.quaternion.copy(turn);dummy.scale.copy(big);dummy.updateMatrix();tip.setMatrixAt(i,dummy.matrix);
     }
-    scene.add(tip);
+    tip.frustumCulled=false;scene.add(tip);
   }
   // A few houses and rocks among the trees.
-  for(let i=0;i<14;i++){
-    const a=i/14*Math.PI*2+rnd()*.3,r=HALF+32+rnd()*24,x=Math.cos(a)*r,z=Math.sin(a)*r;
+  for(let i=0;i<28;i++){
+    const a=i/28*Math.PI*2+rnd()*.2,r=HALF+32+rnd()*24,x=Math.cos(a)*r,z=Math.sin(a)*r;
     if(Math.abs(x)<HALF+9&&Math.abs(z)<HALF+9)continue;
     const made=i%3===2?makeBoulders(kit,8,8,rnd):makeHouse(kit,def,8,8,rnd);
     const built=bake(made.group,false);built.position.set(x,hillAt(def,x,z),z);built.rotation.y=Math.atan2(-x,-z);scene.add(built);
   }
   // Grass, flowers or pebbles inside the arena. They do not block anything.
-  const tuftCount=PHONE?1400:2800;
-  const tufts=new THREE.InstancedMesh(def.trees==='round'?kit.cone:kit.stone,def.trees==='round'?kit.leaves[1]:kit.rock,tuftCount);
-  for(let i=0;i<tuftCount;i++){
-    const size=.12+rnd()*.22;
-    dummy.position.set((rnd()-.5)*(HALF*2-4),size,(rnd()-.5)*(HALF*2-4));
-    dummy.position.y=inStream(dummy.position.x,dummy.position.z)?-5:groundY(dummy.position.x,dummy.position.z)+size;
-    dummy.rotation.set(0,rnd()*6.3,0);dummy.scale.set(size*1.4,def.trees==='round'?size*3:size,size*1.4);dummy.updateMatrix();tufts.setMatrixAt(i,dummy.matrix);
-  }
-  scene.add(tufts);
-  if(def.trees==='round'&&!def.night){
-    [0xfff06a,0xff7fb0,0xffffff].forEach(c=>{
-      const flowers=new THREE.InstancedMesh(kit.stone,lambert(c),PHONE?220:420);
-      for(let i=0;i<flowers.count;i++){dummy.position.set((rnd()-.5)*(HALF*2-4),.22,(rnd()-.5)*(HALF*2-4));dummy.position.y=inStream(dummy.position.x,dummy.position.z)?-5:groundY(dummy.position.x,dummy.position.z)+.22;dummy.scale.setScalar(.2);dummy.updateMatrix();flowers.setMatrixAt(i,dummy.matrix);}
-      scene.add(flowers);
+  const grass=def.trees==='round';
+  addPatch(grass?kit.cone:kit.stone,grass?kit.leaves[1]:kit.rock,PHONE?450:850,rnd,()=>.12+rnd()*.22,size=>size,size=>[size*1.4,grass?size*3:size,size*1.4]);
+  if(grass&&!def.night)[0xfff06a,0xff7fb0,0xffffff].forEach(c=>addPatch(kit.stone,lambert(c),PHONE?80:150,rnd,()=>.2,()=>.22,()=>[.2,.2,.2]));
+}
+// Grass is only drawn round the tank. A tuft that falls behind reappears in front,
+// always on the same spot of its square of ground.
+const PATCH=150;
+let patches=[],patchAt=null;
+const tuft=new THREE.Object3D();
+function addPatch(shape,paint,count,rnd,size,lift,scale){
+  const inst=new THREE.InstancedMesh(shape,paint,count),spots=[];
+  for(let i=0;i<count;i++){const s=size();spots.push({x:rnd()*PATCH,z:rnd()*PATCH,turn:rnd()*6.3,lift:lift(s),scale:scale(s)});}
+  inst.frustumCulled=false;inst.receiveShadow=true;scene.add(inst);patches.push({inst,spots});
+}
+function updatePatches(x,z){
+  if(patchAt&&Math.hypot(x-patchAt.x,z-patchAt.z)<8)return;
+  patchAt={x,z};
+  for(const p of patches){
+    p.spots.forEach((o,i)=>{
+      const px=o.x+PATCH*Math.round((x-o.x)/PATCH),pz=o.z+PATCH*Math.round((z-o.z)/PATCH);
+      const hidden=Math.abs(px)>=HALF||Math.abs(pz)>=HALF||inStream(px,pz);
+      tuft.position.set(px,hidden?-9:groundY(px,pz)+o.lift,pz);tuft.rotation.set(0,o.turn,0);tuft.scale.fromArray(o.scale);
+      tuft.updateMatrix();p.inst.setMatrixAt(i,tuft.matrix);
     });
+    p.inst.instanceMatrix.needsUpdate=true;
   }
 }
+
 // Where the houses cluster.
-const VILLAGES=[[0,-84],[96,-72],[-96,24],[72,96],[-72,-120],[120,48],[-144,-72],[24,168],[168,-144],[-144,144]];
+const VILLAGES=[[0,-84]];
+{const r=seeded(7);for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)if(i||j)VILLAGES.push([i*132+(r()-.5)*56,j*132+(r()-.5)*56]);}
+const CHUNK=96,NEAR=PHONE?165:250;
+let chunks=[],kitNow=null,defNow=null;
+function detailBlock(b){
+  const r=seeded(b.seed),w=b.hw*2,d=b.hd*2;
+  const made=b.type==='house'?makeHouse(kitNow,defNow,w,d,r):b.type==='grove'?makeGrove(kitNow,defNow,w,d,r):makeBoulders(kitNow,w,d,r);
+  made.group.position.set(b.x,b.y,b.z);if(made.house&&b.z>0)made.group.rotation.y=Math.PI;
+  return made.group;
+}
+// The same thing from far away: the right size and colours, in a handful of triangles.
+function farBlock(g,kit,def,b){
+  const r=seeded(b.seed),w=b.hw*2-.7,d=b.hd*2-.7;
+  const add=(shape,paint,x,y,z,sx,sy,sz)=>mesh(g,shape,paint,b.x+x,b.y+y,b.z+z,sx,sy,sz);
+  if(b.type==='house'){
+    const wall=kit.walls[r()*kit.walls.length|0],roof=def.trees==='pine'?kit.roofs[0]:kit.roofs[r()*kit.roofs.length|0];
+    add(kit.box,wall,0,1.7,0,w,3.4,d);
+    if(def.flat)add(kit.box,roof,w*.18,4.2,-d*.14,w*.5,1.6,d*.55);
+    else add(kit.roofGeo,roof,0,4.5,0,w+.8,2.2,d+.8);
+    return;
+  }
+  for(let x=-b.hw+2;x<b.hw;x+=4)for(let z=-b.hd+2;z<b.hd;z+=4){
+    if(b.type==='rocks')add(kit.stone,kit.rock,x,1.2,z,2.1,2.2,2.1);
+    else if(def.trees==='cactus')add(kit.box,kit.leaves[0],x,1.8,z,.8,3.6,.8);
+    else if(def.trees==='pine')add(kit.cone,kit.leaves[0],x,2.9,z,1.7,4.6,1.7);
+    else add(kit.clump,kit.leaves[0],x,2.9,z,1.8,1.6,1.8);
+  }
+}
+// Builds the detail that has come into range (a few parts at a time) and drops what is far behind.
+function updateChunks(x,z,most){
+  let made=0;
+  for(const c of chunks){
+    const d=Math.hypot(c.x-x,c.z-z);
+    if(d<NEAR){
+      if(!c.detail){
+        if(made>=most)continue;
+        made++;
+        const g=new THREE.Group();c.list.forEach(b=>g.add(detailBlock(b)));
+        c.detail=bake(g);scene.add(c.detail);
+      }
+      c.detail.visible=true;c.far.visible=false;
+    }else{
+      c.far.visible=true;
+      if(c.detail){
+        c.detail.visible=false;
+        if(d>NEAR+160){scene.remove(c.detail);c.detail.children.forEach(m=>m.geometry.dispose());c.detail=null;}
+      }
+    }
+  }
+  for(const b of blocks)if(b.mesh)b.mesh.visible=Math.hypot(b.x-x,b.z-z)<NEAR;
+}
 function buildWorld(){
   const seed={village:41,desert:11,snow:23,night:57}[settings.map],def=MAPS[settings.map],rnd=seeded(seed);
   disposeScene();
-  flows=[];heights=null;
+  flows=[];heights=null;patches=[];patchAt=null;
   scene=new THREE.Scene();
-  scene.fog=new THREE.Fog(def.sky[1],180,780);
-  skyDome=new THREE.Mesh(new THREE.SphereGeometry(900,32,16),new THREE.MeshBasicMaterial({map:skyTexture(def),side:THREE.BackSide,fog:false,depthWrite:false}));
+  scene.fog=new THREE.Fog(def.sky[1],260,1150);
+  skyDome=new THREE.Mesh(new THREE.SphereGeometry(1500,32,16),new THREE.MeshBasicMaterial({map:skyTexture(def),side:THREE.BackSide,fog:false,depthWrite:false}));
   skyDome.renderOrder=-1;scene.add(skyDome);
   scene.add(new THREE.HemisphereLight(0xe6eeff,0x6b5a45,def.hemi));
   sun=new THREE.DirectionalLight(def.sun,def.sunPower);
@@ -873,10 +959,10 @@ function buildWorld(){
   Object.assign(sun.shadow.camera,{left:-42,right:42,top:42,bottom:-42,near:1,far:200});
   sun.shadow.bias=-0.0008;
   scene.add(sun,sun.target);
-  const outer=new THREE.Mesh(new THREE.PlaneGeometry(2000,2000),lambert(new THREE.Color(def.ground).multiplyScalar(.82).getHex()));
+  const outer=new THREE.Mesh(new THREE.PlaneGeometry(3600,3600),lambert(new THREE.Color(def.ground).multiplyScalar(.82).getHex()));
   outer.rotation.x=-Math.PI/2;outer.position.y=-.12;scene.add(outer);
 
-  const kit=makeKit(def);
+  const kit=makeKit(def);kitNow=kit;defNow=def;
   // A low stone wall with posts marks the edge of the arena.
   const wallMat=flat(def.wall),edge=new THREE.Group();
   [[0,-HALF-1,HALF*2+4,2],[0,HALF+1,HALF*2+4,2],[-HALF-1,0,2,HALF*2],[HALF+1,0,2,HALF*2]].forEach(w=>{
@@ -886,39 +972,39 @@ function buildWorld(){
       strip.position.set(w[0],1.4,w[1]);scene.add(strip);
     }
   });
-  for(let i=0,n=Math.round(HALF/7),v=-HALF-1;i<=n;i++,v+=(HALF*2+2)/n){
+  for(let i=0,n=Math.round(HALF/8),v=-HALF-1;i<=n;i++,v+=(HALF*2+2)/n){
     [[v,-HALF-1],[v,HALF+1],[-HALF-1,v],[HALF+1,v]].forEach(([x,z])=>{mesh(edge,kit.box,wallMat,x,1,z,2.5,2,2.5);mesh(edge,kit.roofGeo,wallMat,x,2.35,z,2.8,.7,2.8);});
   }
   scene.add(bake(edge));
 
-  // The land is wide and open, with a few villages where houses stand close together.
-  // Each tile has its own seed, so what stood before stays put when the arena grows.
-  blocks=[];
+  // Wide open country with many villages. Each tile has its own seed.
+  blocks=[];chunks=[];
   const TILE=24,reach=TILE*Math.floor((HALF-14)/TILE),plan=[];
   for(let tx=-reach;tx<=reach;tx+=TILE)for(let tz=-reach;tz<=reach;tz+=TILE){
     const r=seeded(seed*100003+(tx+400)*901+tz+400);r();
     const village=VILLAGES.some(([x,z])=>Math.hypot(tx-x,tz-z)<34);
-    if((tx===0&&tz===0)||r()>(village?.92:.4))continue;
+    if((tx===0&&tz===0)||r()>(village?.92:.32))continue;
     const pick=r();
-    if(!village&&pick<.3){plan.push({x:tx,z:tz,hw:2,hd:2,crate:true,r});continue;}
+    if(!village&&pick<.25){plan.push({x:tx,z:tz,hw:2,hd:2,crate:true});continue;}
     const w=village||r()<.6?8:4,d=w===8?(r()<.55?8:4):(r()<.45?8:4),kind=village?pick*.62:r();
     // Houses need some width; narrow spots get trees or rocks.
-    plan.push({x:tx,z:tz,hw:w/2,hd:d/2,crate:false,kind,r});
+    const type=kind<.55&&w+d>=12?'house':kind<.8?'grove':'rocks';
+    plan.push({x:tx,z:tz,hw:w/2,hd:d/2,crate:false,type,seed:r()*1e9|0});
   }
   makeHeights(plan);
   buildGround(def);
-  // What cannot be broken is drawn together, one part of the arena at a time.
   const parts=new Map();
   for(const b of plan){
     if(b.crate){addBlock(b.x,b.z,4,4,makeCover(kit,def),40,b.y);continue;}
-    const w=b.hw*2,d=b.hd*2,made=b.kind<.55&&w+d>=12?makeHouse(kit,def,w,d,b.r):b.kind<.8?makeGrove(kit,def,w,d,b.r):makeBoulders(kit,w,d,b.r);
-    made.group.position.set(b.x,b.y,b.z);if(made.house&&b.z>0)made.group.rotation.y=Math.PI;
-    const key=Math.round(b.x/96)+','+Math.round(b.z/96);
-    if(!parts.has(key))parts.set(key,new THREE.Group());
-    parts.get(key).add(made.group);
-    blocks.push({x:b.x,z:b.z,hw:b.hw,hd:b.hd,h:made.h,mesh:null,hp:0,crate:false});
+    const cx=Math.round(b.x/CHUNK),cz=Math.round(b.z/CHUNK),key=cx+','+cz;
+    if(!parts.has(key))parts.set(key,{x:cx*CHUNK,z:cz*CHUNK,list:[],detail:null,far:null});
+    parts.get(key).list.push(b);
+    blocks.push({x:b.x,z:b.z,hw:b.hw,hd:b.hd,h:b.type==='house'?6.5:4.5,mesh:null,hp:0,crate:false});
   }
-  parts.forEach(q=>scene.add(bake(q)));
+  parts.forEach(c=>{
+    const g=new THREE.Group();c.list.forEach(b=>farBlock(g,kit,def,b));
+    c.far=bake(g,false);scene.add(c.far);chunks.push(c);
+  });
   scatterOutside(kit,def,rnd);
   buildRiver(kit,def);
   STREAMS.forEach(base=>buildStream(kit,def,rnd,base));
@@ -926,6 +1012,7 @@ function buildWorld(){
   buildFalls(kit,def);
   buildTemple(kit,def);
   rebuildBlocked();
+  updateChunks(0,0,99);updatePatches(0,0);
 }
 function addBlock(x,z,w,d,made,hp,y){
   const built=bake(made.group);built.position.set(x,y||0,z);scene.add(built);
@@ -951,10 +1038,12 @@ function hidesTank(cx,cy,cz){
   return false;
 }
 function rebuildBlocked(){
-  for(let j=0;j<GRID;j++)for(let i=0;i<GRID;i++){
-    const x=-HALF+i*CELL+CELL/2,z=-HALF+j*CELL+CELL/2;
-    blocked[j*GRID+i]=blocks.some(b=>Math.abs(x-b.x)<b.hw+2&&Math.abs(z-b.z)<b.hd+2)?1:0;
-  }
+  // Closed cells are those whose middle is within 2 of a block.
+  blocked.fill(0);
+  const first=v=>Math.max(0,Math.floor((v+HALF)/CELL-.5)+1),last=v=>Math.min(GRID-1,Math.ceil((v+HALF)/CELL-.5)-1);
+  for(const b of blocks)
+    for(let j=first(b.z-b.hd-2),jj=last(b.z+b.hd+2);j<=jj;j++)
+      for(let i=first(b.x-b.hw-2),ii=last(b.x+b.hw+2);i<=ii;i++)blocked[j*GRID+i]=1;
 }
 const cellOf=(x,z)=>clamp(Math.floor((z+HALF)/CELL),0,GRID-1)*GRID+clamp(Math.floor((x+HALF)/CELL),0,GRID-1);
 const queue=new Int16Array(MAXGRID*MAXGRID);
@@ -965,6 +1054,7 @@ function buildFlow(){
   queue[tail++]=start;flow[start]=0;
   while(head<tail){
     const c=queue[head++],i=c%GRID,j=c/GRID|0;
+    if(flow[c]>=75)continue;
     for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){
       const a=i+di,b=j+dj;
       if(a<0||b<0||a>=GRID||b>=GRID)continue;
@@ -1155,7 +1245,8 @@ function explode(x,z,size,color){
   for(let i=0;i<5;i++)puff(x+(Math.random()-.5)*size,1.5,z+(Math.random()-.5)*size,0x444450,size*1.8,.8+Math.random()*.4,false);
   burst(x,z,color,Math.round(size*5));
   shake=Math.min(1.4,shake+size*.22);
-  boom(Math.min(.5,.12+size*.07),.25+size*.08);
+  const h=heard(x,z);
+  boom(Math.min(.5,.12+size*.07)*(.2+.8*Math.min(1,h.near*1.6)),.25+size*.08,h.pan);
 }
 function updateEffects(dt){
   for(const p of puffs){
@@ -1178,41 +1269,143 @@ function updateEffects(dt){
 }
 
 /* ---------- Sound ---------- */
-let audio=null,noise=null;
+// Every sound is made here by the browser, so there are no files to load.
+let audio=null,master=null,noise=null,loops=null,chirpAt=2,splashAt=0;
 function initAudio(){
   try{
     if(!audio){
       const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
       audio=new C();
-      noise=audio.createBuffer(1,audio.sampleRate*.6,audio.sampleRate);
+      // Keeps many bangs at once from crackling.
+      const press=audio.createDynamicsCompressor();press.connect(audio.destination);
+      master=audio.createGain();master.gain.value=settings.muted?0:.9;master.connect(press);
+      noise=audio.createBuffer(1,audio.sampleRate*2,audio.sampleRate);
       const data=noise.getChannelData(0);
-      for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*(1-i/data.length);
+      for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
+      buildLoops();
     }
     if(audio.state==='suspended')audio.resume().catch(()=>{});
-  }catch(e){audio=null;}
+  }catch(e){audio=null;loops=null;}
 }
-function boom(volume,duration){
-  if(!audio||settings.muted)return;
+// The left or right speaker.
+function output(pan){
+  if(!pan||!audio.createStereoPanner)return master;
+  const p=audio.createStereoPanner();p.pan.value=clamp(pan,-1,1);p.connect(master);return p;
+}
+// A burst of filtered noise: bangs, thuds, splashes.
+function hiss(volume,duration,from,to,kind,pan,delay){
+  if(!audio||settings.muted||volume<.004)return;
   try{
-    const s=audio.createBufferSource(),g=audio.createGain(),f=audio.createBiquadFilter(),t=audio.currentTime;
-    s.buffer=noise;f.type='lowpass';f.frequency.value=700;
-    g.gain.setValueAtTime(volume,t);g.gain.exponentialRampToValueAtTime(.001,t+Math.min(.58,duration));
-    s.connect(f);f.connect(g);g.connect(audio.destination);s.start(t);s.stop(t+.6);
+    const t=audio.currentTime+(delay||0),s=audio.createBufferSource(),f=audio.createBiquadFilter(),g=audio.createGain();
+    s.buffer=noise;f.type=kind||'lowpass';
+    f.frequency.setValueAtTime(from,t);f.frequency.exponentialRampToValueAtTime(Math.max(30,to),t+duration);
+    g.gain.setValueAtTime(volume,t);g.gain.exponentialRampToValueAtTime(.001,t+duration);
+    s.connect(f);f.connect(g);g.connect(output(pan));s.start(t,Math.random());s.stop(t+duration+.05);
   }catch(e){}
 }
-function beep(freq,duration,volume){
-  if(!audio||settings.muted)return;
+// A note that can slide from one pitch to another.
+function tone(from,to,duration,volume,type,pan,delay){
+  if(!audio||settings.muted||volume<.004)return;
   try{
-    const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;
-    o.type='square';o.frequency.value=freq;
-    g.gain.setValueAtTime(volume||.05,t);g.gain.exponentialRampToValueAtTime(.0001,t+duration);
-    o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+duration+.02);
+    const t=audio.currentTime+(delay||0),o=audio.createOscillator(),g=audio.createGain();
+    o.type=type||'square';
+    o.frequency.setValueAtTime(from,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,to),t+duration);
+    g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(volume,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+duration);
+    o.connect(g);g.connect(output(pan));o.start(t);o.stop(t+duration+.03);
   }catch(e){}
 }
+// A gun or a blast: a crack, a roar and a deep thump.
+function boom(volume,duration,pan){
+  hiss(volume*.6,.07,5000,2000,'highpass',pan);
+  hiss(volume*1.6,duration*1.5,1800,70,'lowpass',pan);
+  tone(130,34,duration*1.3,volume*1.5,'sine',pan);
+}
+// A shell striking armour.
+function clank(volume,pitch,pan){
+  tone(pitch,pitch*.96,.22,volume,'triangle',pan);tone(pitch*1.51,pitch*1.42,.15,volume*.6,'square',pan);
+  hiss(volume*2,.08,4000,1500,'bandpass',pan);
+}
+const jingle=(notes,gap,volume,type)=>notes.forEach((n,i)=>{if(n)tone(n,n,gap*1.8,volume,type||'square',0,i*gap);});
+// How loud something at (x,z) sounds from here, and from which side.
+function heard(x,z){
+  if(!player)return {near:0,pan:0};
+  const dx=x-player.x,dz=z-player.z,d=Math.hypot(dx,dz),facing=behind()?camYaw+lookYaw:Math.PI;
+  return {near:1/(1+d*d/1600),pan:-Math.sin(wrapAngle(Math.atan2(dx,dz)-facing))*Math.min(1,d/12)};
+}
+// Sounds that go on all the time; only their loudness and pitch change.
+function buildLoops(){
+  const start=(source,kind,freq,sided)=>{
+    const f=audio.createBiquadFilter(),g=audio.createGain();f.type=kind;f.frequency.value=freq;g.gain.value=0;
+    source.connect(f);f.connect(g);
+    let p=null;
+    if(sided&&audio.createStereoPanner){p=audio.createStereoPanner();g.connect(p);p.connect(master);}else g.connect(master);
+    source.start();return {source,f,g,p};
+  };
+  const hum=(type,freq)=>{const o=audio.createOscillator();o.type=type;o.frequency.value=freq;return o;};
+  const air=()=>{const s=audio.createBufferSource();s.buffer=noise;s.loop=true;return s;};
+  loops={
+    engine:start(hum('sawtooth',46),'lowpass',260),rumble:start(hum('square',23),'lowpass',140),
+    tracks:start(air(),'bandpass',1500),water:start(air(),'bandpass',950),wind:start(air(),'lowpass',380),
+    enemy:start(hum('sawtooth',36),'lowpass',210,true)
+  };
+  // The tracks clatter: their loudness goes up and down.
+  const beat=hum('square',9),depth=audio.createGain(),clatter=audio.createGain();
+  depth.gain.value=.5;clatter.gain.value=.5;beat.connect(depth);depth.connect(clatter.gain);beat.start();
+  loops.tracks.f.disconnect();loops.tracks.f.connect(clatter);clatter.connect(loops.tracks.g);
+  loops.tracks.beat=beat;
+}
+function updateSound(dt){
+  if(!loops)return;
+  const t=audio.currentTime,set=(param,value)=>param.setTargetAtTime(value,t,.12);
+  if(state!=='playing'||!player||player.down>0||settings.muted){
+    for(const k in loops)set(loops[k].g.gain,0);
+    return;
+  }
+  const speed=Math.min(1,Math.hypot(player.vx||0,player.vz||0)/player.speed);
+  set(loops.engine.source.frequency,44+speed*44);set(loops.engine.g.gain,.07+speed*.07);
+  set(loops.rumble.source.frequency,22+speed*21);set(loops.rumble.g.gain,.045+speed*.04);
+  set(loops.tracks.g.gain,speed*.1);set(loops.tracks.beat.frequency,6+speed*9);
+  // Water is louder the nearer a stream is.
+  let gap=1e9;for(const base of STREAMS)gap=Math.min(gap,Math.abs(player.z-streamZ(player.x,base)));
+  set(loops.water.g.gain,.12/(1+gap*gap/220));
+  const def=MAPS[settings.map];
+  set(loops.wind.g.gain,(def.trees==='pine'?.12:def.flat?.09:.035)*(1+.5*Math.sin(clock*.45)));
+  // The nearest enemy's engine, from its own side.
+  let foe=null,least=1e9;
+  for(const e of enemies){const d=Math.hypot(e.x-player.x,e.z-player.z);if(d<least){least=d;foe=e;}}
+  if(foe){const h=heard(foe.x,foe.z);set(loops.enemy.g.gain,Math.min(.12,h.near*.25));if(loops.enemy.p)set(loops.enemy.p.pan,h.pan);}
+  else set(loops.enemy.g.gain,0);
+  if(speed>.2&&inStream(player.x,player.z)){splashAt-=dt;if(splashAt<=0){splashAt=.2;hiss(.14*speed,.3,2600,700,'bandpass');}}
+  // Birds by day in the village, crickets at night.
+  chirpAt-=dt;
+  if(chirpAt<=0){
+    const pan=Math.random()*1.6-.8;
+    if(def.night){chirpAt=.8+Math.random();for(let i=0;i<3;i++)tone(4300,4200,.045,.018,'sine',pan,i*.07);}
+    else if(def.trees==='round'){chirpAt=1.5+Math.random()*4;const base=2200+Math.random()*1300;for(let i=0;i<2+Math.random()*3;i++)tone(base,base*(1.25+Math.random()*.3),.08,.03,'sine',pan,i*.13);}
+    else chirpAt=5;
+  }
+}
+// Nothing should keep humming when the page is out of sight.
+document.addEventListener('visibilitychange',()=>{if(audio)(document.hidden?audio.suspend():audio.resume()).catch(()=>{});});
 
 /* ---------- Input ---------- */
 let state='menu',isTouch=false,mouseAim=false,mouseDown=false,fireHeld=false,stickId=null,stickX=0,stickY=0;
 let lookId=null,lookX=0,lookYaw=0,lookWait=0;
+// Auto run: the tank keeps driving until it is switched off.
+let autoRun=false,runDir=0,runArmed=false;
+function setRun(on){
+  if(autoRun===on)return;
+  autoRun=on;
+  const b=$('runLock');b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));
+  if(on&&player)runDir=player.h;
+  if(state==='playing'){showBanner(on?'AUTO RUN 🔒':'AUTO RUN OFF',.8);tone(on?520:780,on?780:520,.12,.07,'square');}
+}
+// The lock sits above the stick, so a long push upward lands on it.
+function placeLock(x,y){
+  const b=$('runLock'),drag=x!==undefined;
+  b.style.left=drag?(x-26)+'px':'';b.style.top=drag?Math.max(6,y-134)+'px':'';b.style.bottom=drag?'auto':'';
+  if(!drag){runArmed=false;b.classList.remove('arm');}
+}
 // Top view: the direction the player last pointed the gun (null = straight ahead).
 let aimDir=null,aimId=null,aimMoved=false;
 const aimStart={x:0,y:0};
@@ -1231,6 +1424,7 @@ window.addEventListener('keydown',e=>{
     if(e.code==='KeyP'||e.code==='Escape')togglePause();
     if(e.code==='KeyM')toggleMute();
     if(e.code==='KeyC')nextView();
+    if(e.code==='KeyR'&&state==='playing')setRun(!autoRun);
     if(e.code==='Equal'||e.code==='NumpadAdd')setZoom(settings.zoom+.1,true);
     if(e.code==='Minus'||e.code==='NumpadSubtract')setZoom(settings.zoom-.1,true);
     if(state==='upgrade'){const n=['1','2','3'].indexOf(e.key);if(n>=0&&$('cards').children[n])$('cards').children[n].click();}
@@ -1241,6 +1435,7 @@ window.addEventListener('keyup',e=>{keys[e.code]=false;});
 function releaseAll(){
   Object.keys(keys).forEach(k=>keys[k]=false);
   mouseDown=false;fireHeld=false;stickId=null;lookId=null;aimId=null;stick.x=stick.y=0;
+  setRun(false);placeLock();
   homeStick();$('fireBtn').classList.remove('on');
 }
 // The stick waits in the lower left corner, and jumps to wherever the thumb lands.
@@ -1272,6 +1467,7 @@ canvas.addEventListener('pointerdown',e=>{
     mouseAim=false;stickId=e.pointerId;$('stickHint').hidden=true;stickStart.x=e.clientX;stickStart.y=e.clientY;
     const s=$('stick');s.style.left=e.clientX+'px';s.style.top=e.clientY+'px';
     $('knob').style.transform='';
+    if(!autoRun)placeLock(e.clientX,e.clientY);
     try{canvas.setPointerCapture(e.pointerId);}catch(_){}
   }
 });
@@ -1288,6 +1484,8 @@ canvas.addEventListener('pointermove',e=>{
   if(e.pointerId!==stickId)return;
   let dx=e.clientX-stickStart.x,dy=e.clientY-stickStart.y;
   const d=Math.hypot(dx,dy),max=52;
+  runArmed=!autoRun&&dy<-100&&Math.abs(dx)<70;
+  $('runLock').classList.toggle('arm',runArmed);
   if(d>max){dx*=max/d;dy*=max/d;}
   $('knob').style.transform='translate('+dx+'px,'+dy+'px)';
   stick.x=d<8?0:dx/max;stick.y=d<8?0:dy/max;
@@ -1304,7 +1502,11 @@ function endStick(e){
   }
   if(e.pointerId===lookId){lookId=null;if(e.pointerType==='mouse')return;}
   if(e.pointerType==='mouse'){mouseDown=false;return;}
-  if(e.pointerId===stickId){stickId=null;stick.x=stick.y=0;homeStick();}
+  if(e.pointerId===stickId){
+    const lock=runArmed&&e.type==='pointerup';
+    stickId=null;stick.x=stick.y=0;homeStick();placeLock();
+    if(lock)setRun(true);
+  }
 }
 window.addEventListener('pointerup',endStick);
 window.addEventListener('pointercancel',endStick);
@@ -1324,6 +1526,8 @@ canvas.addEventListener('contextmenu',e=>e.preventDefault());
   b.addEventListener('contextmenu',e=>e.preventDefault());
 }
 
+$('runLock').addEventListener('pointerdown',e=>{e.preventDefault();if(state==='playing')setRun(!autoRun);});
+$('runLock').addEventListener('contextmenu',e=>e.preventDefault());
 // The bar at the side: up brings the camera closer, down takes it further away.
 function setZoom(value,keep){
   settings.zoom=clamp(value,0,1);
@@ -1360,7 +1564,7 @@ function aimHit(){
 
 function showBanner(text,seconds){$('banner').textContent=text;bannerTime=seconds;}
 function newBattle(){
-  setSize(144);buildWorld();buildEffects();
+  buildWorld();buildEffects();
   lookYaw=0;hits=[];aimDir=null;kick=0;combo=0;lastKill=-9;clearPops();
   $('stickHint').hidden=false;
   enemies=[];shells=[];shellPool=[];drops=[];waiting=[];wave=0;score=0;kills=0;picked={};clock=0;
@@ -1378,13 +1582,6 @@ function playerTank(){
   bubble.position.y=1.4;bubble.visible=false;mesh.root.add(bubble);
   return {mesh,bubble};
 }
-function growArena(half){
-  setSize(half);buildWorld();buildEffects();
-  Object.assign(player,playerTank(),{mx:undefined,shotAt:undefined});
-  drops.forEach(d=>scene.add(d.group));
-  pushOut(player);placeTank(player);flowTimer=0;
-  updateCamera(1,true);
-}
 // 0 on the first wave, rising to 1 as the enemy reaches full strength.
 const strength=()=>clamp((wave-1)/DIFFS[settings.diff].ramp,0,1);
 function startWave(){
@@ -1401,10 +1598,8 @@ function startWave(){
   }
   if(wave%5===0){waiting.splice(0,Math.min(3,waiting.length-2));waiting.unshift('boss');}
   spawnTimer=wave===1?3:1;clearTimer=0;flowTimer=0;
-  const grew=sizeFor(wave)>HALF;
-  if(grew)growArena(sizeFor(wave));
-  showBanner(wave%5===0?'⚠ BOSS WAVE '+wave:grew?'BIGGER AREA!':'WAVE '+wave,1.8);
-  beep(330,.15);setTimeout(()=>beep(495,.25),170);
+  showBanner(wave%5===0?'⚠ BOSS WAVE '+wave:'WAVE '+wave,1.8);
+  if(wave%5===0)jingle([147,0,147,0,196],.14,.13,'sawtooth');else jingle([196,262,392],.15,.09,'sawtooth');
 }
 // Attackers arrive some way off, on any side.
 function spawnPoint(radius){
@@ -1478,6 +1673,7 @@ function updateShells(dt){
     if(bi>=0){
       const b=blocks[bi];
       puff(s.x,s.y,s.z,0xffc060,2,.2,true);
+      {const h=heard(s.x,s.z);hiss(h.near*.3,.22,1000,110,'lowpass',h.pan);}
       if(b.crate&&s.friendly){
         b.hp-=s.damage;burst(s.x,s.z,MAPS[settings.map].trees==='pine'?0xffffff:0xd9b24c,3);
         if(b.hp<=0){
@@ -1493,7 +1689,7 @@ function updateShells(dt){
       const e=enemies.find(o=>!s.hit.has(o)&&Math.hypot(s.x-o.x,s.z-o.z)<o.radius+(settings.aim==='manual'?.7:.3));
       if(e){
         s.hit.add(e);e.hp-=s.damage;
-        popText(e.x,e.z,'-'+Math.round(s.damage),'hit');beep(1500,.05,.05);buzz(15);
+        popText(e.x,e.z,'-'+Math.round(s.damage),'hit');clank(.09,950,heard(e.x,e.z).pan);buzz(15);
         puff(s.x,s.y,s.z,0xffa030,2.6,.22,true);burst(s.x,s.z,e.def.color,2);
         if(e.hp<=0)destroyEnemy(e);
         if(s.pierce-->0)continue;
@@ -1512,16 +1708,18 @@ function hurt(amount,from){
     const same=hits.find(o=>Math.abs(wrapAngle(o.angle-from))<.5);
     if(same){same.angle=from;same.life=.9;}else hits.push({angle:from,life:.9});
   }
-  if(player.shield>0){beep(700,.08);return;}
-  player.hp-=amount;shake=Math.min(1.4,shake+.5);boom(.22,.2);
+  if(player.shield>0){tone(650,1150,.14,.08,'sine');return;}
+  player.hp-=amount;shake=Math.min(1.4,shake+.5);
+  const side=from===undefined?0:-Math.sin(wrapAngle(from-(behind()?camYaw+lookYaw:Math.PI)));
+  clank(.16,430,side);boom(.18,.22,side);
   if(player.hp<=0){
     player.hp=0;
     explode(player.x,player.z,3,0x16a34a);
-    player.mesh.root.visible=false;
+    player.mesh.root.visible=false;setRun(false);
     if(score>best){best=score;store.set(bestKey(),best);}
     player.lives--;
     if(player.lives>0){
-      player.down=1.5;
+      player.down=1.5;jingle([392,330,262],.15,.1,'sawtooth');
       showBanner(player.lives===1?'LAST LIFE!':player.lives+' LIVES LEFT',1.5);
     }else{
       state='dying';overTimer=1.6;releaseAll();$('touch').hidden=true;
@@ -1569,7 +1767,7 @@ function updateDrops(dt){
       else if(d.kind==='health'){player.hp=Math.min(player.maxHp,player.hp+30);showBanner('+30 ARMOUR',.9);}
       else if(d.kind==='rapid'){player.rapid=8;showBanner('RAPID FIRE',.9);}
       else{player.shield=6;showBanner('SHIELD',.9);}
-      beep(880,.1);setTimeout(()=>beep(1320,.14),80);
+      jingle([784,988,1319],.07,.08);
     }
     if(got||d.life<=0){
       scene.remove(d.group);
@@ -1587,7 +1785,7 @@ let kick=0,sight=null,combo=0,lastKill=-9,pops=[];
 const buzz=pattern=>{if(isTouch&&!settings.muted&&navigator.vibrate){try{navigator.vibrate(pattern);}catch(e){}}};
 function fireKick(p){
   kick=1;shake=Math.min(1.4,shake+.3);buzz(35);
-  boom(.34,.3);beep(75,.14,.13);
+  boom(.36,.34);tone(210,55,.13,.11,'square');
   const len=3.6,x=p.x+Math.sin(p.aim)*len,z=p.z+Math.cos(p.aim)*len;
   puff(x,1.7,z,0xfff1b0,3.6,.1,true);puff(x,1.7,z,0xb9b9b9,2.2,.5,false);
 }
@@ -1611,7 +1809,7 @@ function updatePops(dt){
 function clearPops(){pops.forEach(o=>o.el.remove());pops=[];}
 function killFeel(e){
   combo=clock-lastKill<3?combo+1:1;lastKill=clock;
-  buzz([45,30,70]);boom(.4,.55);
+  buzz([45,30,70]);jingle(combo>1?[1047,1319,1568,2093]:[988,1319],.06,.07);
   popText(e.x,e.z,'+'+e.def.score,'kill');
   if(combo>1){
     const bonus=50*(combo-1);score+=bonus;
@@ -1689,7 +1887,7 @@ function updatePlayer(dt){
   if(p.down>0){
     // A short wait, then back with full armour and a shield.
     p.down-=dt;
-    if(p.down<=0){p.hp=p.maxHp;p.shield=4;p.mesh.root.visible=true;beep(660,.2);}
+    if(p.down<=0){p.hp=p.maxHp;p.shield=4;p.mesh.root.visible=true;jingle([440,660,880],.09,.08);}
     p.vx=p.vz=0;placeTank(p);return;
   }
   const right=Math.max(k('KeyD'),k('ArrowRight')),left=Math.max(k('KeyA'),k('ArrowLeft'));
@@ -1697,7 +1895,10 @@ function updatePlayer(dt){
   let moving=false;
   if(behind()){
     // Drive like a vehicle: forward and back, and turn left or right.
-    const drive=clamp(up-down-stick.y*1.25,-1,1),turn=clamp(right-left+stick.x*Math.abs(stick.x),-1,1);
+    let drive=clamp(up-down-stick.y*1.25,-1,1);
+    const turn=clamp(right-left+stick.x*Math.abs(stick.x),-1,1);
+    // While locked, the stick only steers; pulling it back lets go.
+    if(autoRun){if(down||stick.y>.5)setRun(false);else drive=1;}
     p.h=wrapAngle(p.h-turn*2.5*dt);
     if(Math.abs(drive)>.1){
       const v=p.speed*(drive>0?drive:drive*.7)*climb(p.x,p.z,Math.sin(p.h)*Math.sign(drive),Math.cos(p.h)*Math.sign(drive));
@@ -1705,6 +1906,7 @@ function updatePlayer(dt){
     }
   }else{
     let mx=right-left+stick.x,mz=down-up+stick.y;
+    if(autoRun){if(Math.hypot(mx,mz)>.25)runDir=Math.atan2(mx,mz);else{mx=Math.sin(runDir);mz=Math.cos(runDir);}}
     const len=Math.hypot(mx,mz);
     if(len>.05){
       if(len>1){mx/=len;mz/=len;}
@@ -1733,8 +1935,10 @@ function updatePlayer(dt){
   }
   if(want!==null)p.aim=turnToward(p.aim,want,11*dt);
 
+  const firing=mouseDown||fireHeld||keys.Space,waited=p.cool>0;
   p.cool-=dt;
-  if((mouseDown||fireHeld||keys.Space)&&p.cool<=0){
+  if(waited&&p.cool<=0&&!firing){hiss(.07,.035,3200,2600,'bandpass');tone(950,700,.035,.035,'square',0,.07);}
+  if(firing&&p.cool<=0){
     p.cool=p.reload*(p.rapid>0?.5:1);
     // The first shell goes where the turret points; extra ones fan out to the sides.
     for(let i=0;i<p.shots;i++)fire(p,p.aim+(i?(i%2?1:-1)*Math.ceil(i/2)*.14:0),55,i?p.damage*.6:p.damage,true,p.pierce);
@@ -1749,6 +1953,10 @@ function updateEnemy(e,dt){
   if(e.born>0){e.born-=dt;placeTank(e);return;}
   const diff=DIFFS[settings.diff],def=e.def,power=strength();
   const dx=player.x-e.x,dz=player.z-e.z,dist=Math.hypot(dx,dz),toPlayer=Math.atan2(dx,dz);
+  if(dist>210){
+    const at=spawnPoint(e.radius);
+    if(at){e.x=at.x;e.z=at.z;e.born=.8;e.mx=undefined;placeTank(e);return;}
+  }
   const sees=clearShot(e.x,e.z,player.x,player.z);
   e.strafeTime-=dt;
   if(e.strafeTime<=0){e.strafe=-e.strafe;e.strafeTime=1.2+Math.random()*2.2;}
@@ -1781,7 +1989,7 @@ function updateEnemy(e,dt){
     const damage=def.damage*diff.damage*(.45+.55*power)*(1+late*.03);
     if(e.type==='boss')for(let i=-2;i<=2;i++)fire(e,e.aim+i*.2,shellSpeed,damage,false,0);
     else fire(e,e.aim,shellSpeed,damage,false,0);
-    if(dist<34)boom(.07,.15);
+    const h=heard(e.x,e.z);boom(.03+h.near*.18,.25,h.pan);
   }
   placeTank(e);
 }
@@ -1809,7 +2017,7 @@ function offerUpgrades(){
       // A shot that was still being fired must not pick a card by accident.
       if(state!=='upgrade'||performance.now()-openedAt<450)return;
       picked[key]=(picked[key]||0)+1;u.apply(player);
-      beep(990,.12);
+      jingle([660,990],.07,.07);
       show(null);state='playing';$('touch').hidden=!isTouch;
       if(document.activeElement)document.activeElement.blur();
       startWave();
@@ -1828,7 +2036,7 @@ function step(dt){
     if(overTimer<=0){
       state='over';
       $('overSub').textContent='You reached wave '+wave+' and destroyed '+kills+' tank'+(kills===1?'':'s')+'. Score '+score+' · Best '+best;
-      show('overScreen');
+      show('overScreen');jingle([392,311,262,196],.24,.1,'sawtooth');
     }
     return;
   }
@@ -1853,7 +2061,7 @@ function step(dt){
     if(clearTimer===dt){
       score+=wave*50;if(!(player.down>0))player.hp=Math.min(player.maxHp,player.hp+10);
       if(score>best){best=score;store.set(bestKey(),best);}
-      showBanner('WAVE CLEARED!',1.2);
+      showBanner('WAVE CLEARED!',1.2);jingle([523,659,784,1047],.11,.08);
       // Every third wave earns another life.
       if(wave%3===0)gainLife();
     }
@@ -1878,7 +2086,7 @@ function updateCamera(dt,snap){
   // How far off the camera sits: 1 at the usual zoom (.7), further below it, closer above.
   const far=camZoom<.7?Math.pow(4,(.7-camZoom)/.7):Math.pow(.55,(camZoom-.7)/.3);
   const span=Math.round(42*clamp(far*.85,1,2.6));
-  scene.fog.near=180+Math.max(0,far-1)*90;scene.fog.far=780+Math.max(0,far-1)*90;
+  scene.fog.near=260+Math.max(0,far-1)*90;scene.fog.far=1150+Math.max(0,far-1)*90;
   if(sun.shadow.camera.right!==span){Object.assign(sun.shadow.camera,{left:-span,right:span,top:span,bottom:-span});sun.shadow.camera.updateProjectionMatrix();}
   const jx=(Math.random()-.5)*shake,jz=(Math.random()-.5)*shake;
   // The camera rises and falls with the tank, a little softly.
@@ -1976,7 +2184,7 @@ function updateHud(){
   const ratio=p.hp/p.maxHp;
   $('hpFill').style.width=ratio*100+'%';
   $('hpFill').style.background=ratio>.5?'linear-gradient(90deg,#22c55e,#a3e635)':ratio>.25?'#facc15':'#ef4444';
-  $('buffs').textContent=(p.shield>0?'🛡 '+Math.ceil(p.shield)+'s  ':'')+(p.rapid>0?'⚡ '+Math.ceil(p.rapid)+'s':'');
+  $('buffs').textContent=(autoRun?'🔒 ':'')+(p.shield>0?'🛡 '+Math.ceil(p.shield)+'s  ':'')+(p.rapid>0?'⚡ '+Math.ceil(p.rapid)+'s':'');
   $('wave').textContent='WAVE '+wave;
   $('leftText').textContent='ENEMIES '+(enemies.length+waiting.length);
   $('score').textContent=score;
@@ -2022,6 +2230,9 @@ function frame(now){
     sun.position.set(35,70,25);sun.target.position.set(0,0,0);
   }
   for(const f of flows)f.t.offset.x=(f.t.offset.x-f.speed*elapsed)%1;
+  const at=player&&state!=='menu'?player:{x:0,z:0};
+  updateChunks(at.x,at.z,1);updatePatches(at.x,at.z);
+  updateSound(elapsed);
   renderer.render(scene,camera);
 }
 
@@ -2044,10 +2255,9 @@ function togglePause(){
 }
 function toMenu(){
   state='menu';releaseAll();clearPops();if(sight)sight.group.visible=false;
-  if(HALF!==144){setSize(144);buildWorld();}
   $('hud').hidden=true;$('touch').hidden=true;$('banner').textContent='';show('menu');
 }
-function toggleMute(){settings.muted=!settings.muted;saveSettings();$('muteBtn').textContent=settings.muted?'🔇':'🔊';}
+function toggleMute(){settings.muted=!settings.muted;saveSettings();if(master)master.gain.value=settings.muted?0:.9;$('muteBtn').textContent=settings.muted?'🔇':'🔊';}
 function choiceRow(id,list,key,after){
   const row=$(id);
   Object.keys(list).forEach(value=>{
