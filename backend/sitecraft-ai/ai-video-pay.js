@@ -37,7 +37,8 @@ const settings = env => ({
   exports: Math.max(1, Number(env.AIVIDEO_PASS_EXPORTS) || DEFAULT_EXPORTS),
   hours: Math.max(1, Number(env.AIVIDEO_PASS_HOURS) || DEFAULT_HOURS)
 });
-const razorpayReady = env => Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET);
+// Off unless AIVIDEO_PAYMENTS="on", so adding the Razorpay keys for templates and voice does not start charging here.
+const razorpayReady = env => String(env.AIVIDEO_PAYMENTS || "").toLowerCase() === "on" && Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET);
 
 function headers(origin) {
   return {

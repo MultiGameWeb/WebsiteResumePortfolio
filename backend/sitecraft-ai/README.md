@@ -218,3 +218,11 @@ Photos are stored in the D1 database until an R2 bucket is connected. D1 is fine
    `GET /api/admin/photos` shows how many photos are in D1 and in R2. A photo is emptied in D1 only after its file is safely in R2, and the step is safe to repeat.
 
 Deleting a photo, an item, a customer request or replacing a main or owner photo also deletes the file in R2.
+
+## Website template payment
+
+`site-pay.js` takes ₹599 per website through Razorpay. `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` (secrets, shared with Text to Voice) switch it on; `SITE_PAYMENTS="off"` holds it. While it is on, `/api/hosting/publish` creates a new website only for a paid order that no other website has used; updates with the edit key stay free. While it is off, the checkout asks customers to order on WhatsApp.
+
+The AI video watermark pass stays off unless `AIVIDEO_PAYMENTS="on"`, and BotCraft payment stays off unless `BOTCRAFT_PAYMENTS="on"`.
+
+Test: `node tests/sitepay.test.mjs`
