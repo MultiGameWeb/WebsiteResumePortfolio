@@ -181,10 +181,13 @@
 
   function updateCount() {
     const text = $('#script').value;
-    const words = chargedWords(text, selected('style'), selected('age'), $('#dialect').value);
-    const parts = words ? splitParts(text).length : 0;
+    renderCast();
+    const cast = activeCast(text);
+    const dialogue = cast ? castParts(cast) : null;
+    const words = dialogue ? dialogue.reduce((sum, lines) => sum + castWords(lines), 0) : chargedWords(text, selected('style'), selected('age'), $('#dialect').value);
+    const parts = dialogue ? dialogue.length : words ? splitParts(text).length : 0;
     const info = $('#wordInfo');
-    info.textContent = !words ? '0 words' : parts > 1 ? `${fmt(words)} words · ${parts} parts (~5–6 min each)` : `${fmt(words)} word${words === 1 ? '' : 's'}`;
+    info.textContent = !words ? '0 words' : parts > 1 ? `${fmt(words)} words · ${parts} parts${dialogue ? '' : ' (~5–6 min each)'}` : `${fmt(words)} word${words === 1 ? '' : 's'}`;
     const btn = $('#generateBtn');
     if (state.running) return;
     btn.textContent = !words ? '🎙️ Make voice' : parts > 1 ? `🎙️ Make ${parts} parts · uses ${fmt(words)} words` : `🎙️ Make voice · uses ${fmt(words)} word${words === 1 ? '' : 's'}`;
@@ -271,7 +274,7 @@
     try {
       await idbSet('job', {
         savedAt: Date.now(), fullText: job.fullText, base: job.base, style: job.style, voice: job.voice, age: job.age, character: job.character, intensity: job.intensity, dialect: job.dialect,
-        parts: job.parts.map((p) => ({ text: p.text, words: p.words, fileName: p.fileName, done: p.done, blob: p.blob || null })),
+        parts: job.parts.map((p) => ({ text: p.text, lines: p.lines, words: p.words, fileName: p.fileName, done: p.done, blob: p.blob || null })),
       });
     } catch { /* private mode or storage full: the job still works, it just is not kept */ }
   }
@@ -361,6 +364,110 @@
 
   const selected = (name) => document.querySelector(`input[name="${name}"]:checked`)?.value;
 
+  // ---------- dialogue: lines like "Ramesh: ..." get their own voices ----------
+
+  const CAST_KEY = 'sitecraft-voice-cast';
+  const MAX_SPEAKERS = 8;
+  const LINES_PER_PART = 10;
+  const NARRATOR = 'Narrator';
+  const SPEAKER_LINE = /^\s*\**([^:：\n.!?,;"“”]{1,24}?)\**\s*[:：]\**(?!\/\/)\s*(.*)$/;
+  const PEOPLE = [['adult', 'Adult'], ['child', 'Child'], ['teen', 'Teen'], ['young', 'Young'], ['senior', 'Senior']];
+  const ANIMALS = [['parrot', 'Parrot', /parrot|చిలుక|तोता/i], ['dog', 'Dog', /dog|puppy|కుక్క|कुत्ता/i], ['cat', 'Cat', /\bcat\b|kitten|పిల్లి|बिल्ली/i],
+    ['lion', 'Lion', /lion|సింహం|शेर/i], ['elephant', 'Elephant', /elephant|ఏనుగు|हाथी/i], ['monkey', 'Monkey', /monkey|కోతి|बंदर/i],
+    ['rabbit', 'Rabbit', /rabbit|కుందేలు|खरगोश/i], ['cow', 'Cow', /\bcow\b|ఆవు|गाय/i]];
+  const castChoices = (() => { try { return JSON.parse(store.get(CAST_KEY)) || {}; } catch { return {}; } })();
+
+  // Returns { turns: [{ name, text }], names } when two or more names speak, otherwise null.
+  function parseCast(text) {
+    const turns = [];
+    String(text || '').split(/\r?\n/).forEach((line) => {
+      const match = SPEAKER_LINE.exec(line);
+      const name = match?.[1].trim();
+      if (name && /\p{L}/u.test(name) && name.split(/\s+/).length <= 3) turns.push({ name, text: match[2].trim() });
+      else if (line.trim()) {
+        if (turns.length) turns[turns.length - 1].text += `\n${line.trim()}`;
+        else turns.push({ name: NARRATOR, text: line.trim() });
+      }
+    });
+    const spoken = turns.map((t) => ({ name: t.name, text: t.text.trim() })).filter((t) => billableWords(t.text) > 0);
+    const names = [...new Set(spoken.map((t) => t.name))];
+    return names.filter((n) => n !== NARRATOR).length >= 2 ? { turns: spoken, names } : null;
+  }
+
+  function defaultChoice(name, index, names) {
+    const animal = ANIMALS.find(([, , pattern]) => pattern.test(name));
+    // A name does not tell the voice, so people just take turns male / female; the narrator starts female.
+    const n = names.filter((x) => x !== NARRATOR).indexOf(name);
+    return { kind: animal ? animal[0] : 'adult', voice: n < 0 || n % 2 ? 'female' : 'male', variant: n < 0 ? 1 : 1 + (Math.floor(n / 2) % 4) };
+  }
+
+  function activeCast(text) {
+    const cast = parseCast(text);
+    return cast && cast.names.length <= MAX_SPEAKERS && $('#castOn').checked ? cast : null;
+  }
+
+  function renderCast() {
+    const cast = parseCast($('#script').value);
+    $('#castBox').hidden = !cast;
+    if (!cast) return;
+    const tooMany = cast.names.length > MAX_SPEAKERS;
+    $('#castNote').textContent = tooMany ? `This script has ${cast.names.length} names. Up to ${MAX_SPEAKERS} can have their own voice.`
+      : $('#castOn').checked ? 'Check the voice picked for each name. Names are not read out. Voice, Character and Age on the right are set here instead.' : 'One voice reads the whole script, names included.';
+    const rows = $('#castRows');
+    const key = JSON.stringify(cast.names);
+    rows.hidden = tooMany || !$('#castOn').checked;
+    if (rows.dataset.names === key) return;
+    rows.dataset.names = key;
+    rows.innerHTML = '';
+    cast.names.forEach((name, index) => {
+      const choice = castChoices[name] || (castChoices[name] = defaultChoice(name, index, cast.names));
+      const row = document.createElement('div');
+      row.className = 'vs-cast-row';
+      const title = Object.assign(document.createElement('strong'), { textContent: name });
+      const kind = document.createElement('select');
+      kind.setAttribute('aria-label', `${name}: who`);
+      PEOPLE.forEach(([id, label]) => kind.append(new Option(label, id)));
+      ANIMALS.forEach(([id, label]) => kind.append(new Option(label, id)));
+      kind.value = choice.kind;
+      const voice = document.createElement('select');
+      voice.setAttribute('aria-label', `${name}: voice`);
+      ['female', 'male'].forEach((g) => [1, 2, 3, 4].forEach((v) => voice.append(new Option(`${g === 'female' ? 'Female' : 'Male'} ${v}`, `${g}:${v}`))));
+      voice.value = `${choice.voice}:${choice.variant}`;
+      const save = () => {
+        const [g, v] = voice.value.split(':');
+        castChoices[name] = { kind: kind.value, voice: g, variant: Number(v) };
+        store.set(CAST_KEY, JSON.stringify(castChoices));
+      };
+      kind.addEventListener('change', save);
+      voice.addEventListener('change', save);
+      row.append(title, kind, voice);
+      rows.append(row);
+    });
+  }
+
+  // Groups the lines into parts of at most LINES_PER_PART lines and the word limit.
+  function castParts(cast) {
+    const parts = [];
+    let lines = [];
+    let words = 0;
+    cast.turns.forEach((turn) => {
+      splitParts(turn.text).forEach((text) => {
+        const count = billableWords(text);
+        if (lines.length && (lines.length >= LINES_PER_PART || words + count > state.config.maxWordsPerGeneration)) { parts.push(lines); lines = []; words = 0; }
+        lines.push({ name: turn.name, text });
+        words += count;
+      });
+    });
+    if (lines.length) parts.push(lines);
+    return parts;
+  }
+  const castWords = (lines) => Math.max(1, Math.ceil(lines.reduce((sum, l) => sum + billableWords(l.text), 0) * (state.config.multipliers?.flash || 1.5)));
+  const castLine = (line, index, names) => {
+    const choice = castChoices[line.name] || defaultChoice(line.name, names.indexOf(line.name), names);
+    const person = PEOPLE.some(([id]) => id === choice.kind);
+    return { text: line.text, voice: choice.voice, variant: choice.variant, age: person ? choice.kind : 'adult', character: person ? 'none' : choice.kind };
+  };
+
   // ---------- long scripts: split into ~5–6 minute parts ----------
 
   // Splits at sentence ends (then spaces) so each part stays under PART_WORDS.
@@ -415,7 +522,7 @@
     try {
       response = await fetch(API + 'generate', {
         method: 'POST', headers: requestHeaders(),
-        body: JSON.stringify({ token: state.token, text: part.text, style: job.style, voice: job.voice, age: job.age, character: job.character, intensity: job.intensity, dialect: job.dialect }),
+        body: JSON.stringify({ token: state.token, text: part.text, lines: part.lines, style: job.style, voice: job.voice, age: job.age, character: job.character, intensity: job.intensity, dialect: job.dialect }),
       });
     } catch {
       throw Object.assign(new Error('Could not reach the server.'), { code: 'NETWORK' });
@@ -519,12 +626,14 @@
   async function generate() {
     const text = $('#script').value.trim();
     if (!text) { status('Please type or paste some text first.', 'error'); return; }
-    const texts = splitParts(text);
-    const cost = (t, style = selected('style')) => chargedWords(t, style, selected('age'), $('#dialect').value);
-    const total = texts.reduce((sum, t) => sum + cost(t), 0);
+    const cast = activeCast(text);
+    const dialogue = cast ? castParts(cast) : null;
+    const texts = dialogue ? dialogue.map((lines) => lines.map((l) => l.text).join('\n')) : splitParts(text);
+    const cost = (t, style = selected('style'), i = texts.indexOf(t)) => (dialogue ? castWords(dialogue[i]) : chargedWords(t, style, selected('age'), $('#dialect').value));
+    const total = texts.reduce((sum, t, i) => sum + cost(t, undefined, i), 0);
     if (!ownKey() && state.words !== null && total > state.words) {
       let fitCount = 0;
-      texts.reduce((sum, t) => { sum += cost(t); if (sum <= state.words) fitCount += 1; return sum; }, 0);
+      texts.reduce((sum, t, i) => { sum += cost(t, undefined, i); if (sum <= state.words) fitCount += 1; return sum; }, 0);
       const fit = texts.length > 1 && fitCount ? ` (enough for ${fitCount} part${fitCount === 1 ? '' : 's'})` : '';
       status(`This needs ${fmt(total)} words but you have ${fmt(state.words)}${fit}. Buy a pack below to continue.`, 'error');
       $('#packs').scrollIntoView({ behavior: 'smooth' });
@@ -553,7 +662,7 @@
     const job = {
       fullText: text, base,
       style, voice: selected('voice'), age: selected('age'), character: selected('character'), intensity, dialect: $('#dialect').value,
-      parts: texts.map((t, i) => ({ text: t, words: cost(t, style), done: false, fileName: texts.length > 1 ? `${base}-${i + 1}.wav` : `${base}.wav` })),
+      parts: texts.map((t, i) => ({ text: t, lines: dialogue ? dialogue[i].map((l, n) => castLine(l, n, cast.names)) : undefined, words: cost(t, style, i), done: false, fileName: texts.length > 1 ? `${base}-${i + 1}.wav` : `${base}.wav` })),
       rows: [],
     };
     buildRows(job);
@@ -758,6 +867,7 @@
   // ---------- events ----------
 
   $('#script').addEventListener('input', updateCount);
+  $('#castOn').addEventListener('change', updateCount);
   $('#generateBtn').addEventListener('click', generate);
   for (const selector of ['#styles', '#characters', '#ages', '#dialect']) $(selector).addEventListener('change', updateCount);
   $('#stopBtn').addEventListener('click', () => { state.stop = true; status('Stopping after this part…'); });

@@ -18,6 +18,7 @@
 //        (headers X-Words-Used, X-Words-Left, X-Voice-Engine; errors are JSON)
 //   POST /api/voice/rewrite    { token, text, dialect }        -> { text }
 //   POST /api/voice/translate  { token, text, to }             -> { text }
+//   generate also takes { lines: [{ text, voice, variant, age, character }] } for a dialogue
 //   (generate, auto, rewrite, translate accept X-Gemini-Key: the caller's own key, no words charged)
 //   POST /api/voice/report     { token, reason, text }         -> { ok }
 //   POST /api/voice/order      { token, pack }                 -> Razorpay order
@@ -511,6 +512,41 @@ export function planVoice({ style, voice, dialect, age, character, intensity, la
   };
 }
 
+// ---------- dialogue: several characters in one script ----------
+
+export const MAX_LINES_PER_GENERATION = 12;
+const LINE_GAP_MS = 350;
+// Two people of the same kind need different voices: 1 is the usual voice for that kind, 2 to 4 are others.
+const VARIANTS = { female: ["Kore", "Aoede", "Leda", "Zephyr"], male: ["Charon", "Puck", "Fenrir", "Orus"] };
+
+// Every line is made with the acting engine so all speakers sound alike in quality.
+export function planLine(line, { style, dialect, intensity, lang, available }) {
+  const plan = planVoice({ style, dialect, intensity, lang, voice: line.voice, age: line.age, character: line.character, available: { gemini: available.gemini, sarvam: false } });
+  if (!plan) return null;
+  const gender = line.voice === "male" ? "male" : "female";
+  const variant = Math.floor(Number(line.variant));
+  if (variant >= 2 && variant <= 4) {
+    plan.voiceName = VARIANTS[gender][variant - 1];
+    plan.fallbackVoiceName = VOICES.gemini[gender];
+  }
+  plan.engine = "gemini-flash";
+  return plan;
+}
+
+export async function synthesizeLines(env, plans, texts) {
+  const results = new Array(texts.length);
+  let next = 0;
+  async function worker() {
+    while (next < texts.length) {
+      const i = next;
+      next += 1;
+      results[i] = readAudio(await synthesize(env, plans[i], texts[i]));
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(CHUNK_CONCURRENCY, texts.length) }, worker));
+  return joinWav(results, LINE_GAP_MS);
+}
+
 // ---------- WAV ----------
 
 function base64ToBytes(b64) {
@@ -974,16 +1010,22 @@ export async function handleVoiceStudioRoute(request, env, url, ctx) {
     if (action === "generate") {
       const balance = await walletWords(db, token);
       if (balance === null) return reply({ ok: false, error: "Your wallet was not found. Please reload the page." }, 401, origin);
-      const text = cleanText(body.text);
+      // A dialogue sends its lines, each with its own voice; the names are not read out.
+      const lines = Array.isArray(body.lines) ? body.lines.slice(0, MAX_LINES_PER_GENERATION + 1).map(l => ({ ...l, text: cleanText(l?.text) })).filter(l => l.text) : null;
+      if (lines && lines.length > MAX_LINES_PER_GENERATION) return reply({ ok: false, error: "This dialogue part has too many lines. Please reload the page." }, 400, origin);
+      const text = lines ? lines.map(l => l.text).join("\n") : cleanText(body.text);
       if (!text) return reply({ ok: false, error: "Please type or paste some text first." }, 400, origin);
       if (text.length > MAX_TEXT_CHARS) return reply({ ok: false, error: `Please keep one voice under ${MAX_WORDS_PER_GENERATION} words. Split longer scripts into parts.` }, 413, origin);
-      const words = billableWords(text);
+      const words = lines ? lines.reduce((sum, l) => sum + billableWords(l.text), 0) : billableWords(text);
       if (words > MAX_WORDS_PER_GENERATION) return reply({ ok: false, error: `Please keep one voice under ${MAX_WORDS_PER_GENERATION} words. Split longer scripts into parts.` }, 413, origin);
       // "auto" that reaches the server (the page normally decides it first) is decided by the words.
       const auto = body.style === "auto" ? guessStyle(text) : null;
       const style = auto ? auto.style : STYLES[body.style] ? body.style : "normal";
       const lang = detectLanguage(text);
-      const plan = planVoice({ style, voice: body.voice, dialect: body.dialect, age: body.age, character: body.character, intensity: auto ? auto.intensity : body.intensity, lang, available: engines(env) });
+      const options = { style, dialect: body.dialect, intensity: auto ? auto.intensity : body.intensity, lang, available: engines(env) };
+      const linePlans = lines ? lines.map(l => planLine(l, options)) : null;
+      if (linePlans && linePlans.some(p => !p)) return reply({ ok: false, error: "Character voices need the Gemini voice engine, which is not set up yet. Please try again later." }, 503, origin);
+      const plan = linePlans ? linePlans[0] : planVoice({ ...options, voice: body.voice, age: body.age, character: body.character });
       if (!plan && CHARACTERS[body.character] && body.character !== "none") return reply({ ok: false, error: "Animal voices need the Gemini voice engine, which is not set up yet. Please try again later." }, 503, origin);
       if (!plan) return reply({ ok: false, error: AGES[body.age] && body.age !== "adult" ? "Child, teen, young and senior voices need the Gemini voice engine, which is not set up yet. Please try Adult or try again later." : "Voice is not set up yet. Please try again later." }, 503, origin);
 
@@ -999,7 +1041,7 @@ export async function handleVoiceStudioRoute(request, env, url, ctx) {
 
       let wav;
       try {
-        wav = await synthesize(env, plan, text);
+        wav = linePlans ? await synthesizeLines(env, linePlans, lines.map(l => l.text)) : await synthesize(env, plan, text);
       } catch (error) {
         console.error("Voice generate failed", plan.engine, ownKey ? classifyFailure(error) : error);
         if (ownKey) {
