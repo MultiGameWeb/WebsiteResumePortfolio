@@ -18,6 +18,7 @@
 //        (headers X-Words-Used, X-Words-Left, X-Voice-Engine; errors are JSON)
 //   POST /api/voice/rewrite    { token, text, dialect }        -> { text }
 //   POST /api/voice/translate  { token, text, to }             -> { text }
+//   (generate, auto, rewrite, translate accept X-Gemini-Key: the caller's own key, no words charged)
 //   POST /api/voice/report     { token, reason, text }         -> { ok }
 //   POST /api/voice/order      { token, pack }                 -> Razorpay order
 //   POST /api/voice/verify     { token, orderId, paymentId, signature } -> { words }
@@ -362,6 +363,9 @@ const engines = env => ({ sarvam: Boolean(env?.SARVAM_API_KEY), gemini: Boolean(
 // VOICE_PAYMENTS = "off". Codes are 32 hex letters; anything else is ignored.
 const testWallets = env => new Set(String(env?.VOICE_TEST_WALLETS || "").toLowerCase().split(/[\s,]+/).filter(t => TOKEN_PATTERN.test(t)));
 const razorpayReady = env => env?.VOICE_PAYMENTS !== "off" && Boolean(env?.RAZORPAY_KEY_ID && env?.RAZORPAY_KEY_SECRET);
+// A visitor's own Gemini key (testing): used for that request only, never stored
+// or logged. Google bills that key, so no words are taken from the wallet.
+const OWN_KEY_PATTERN = /^[A-Za-z0-9._-]{20,200}$/;
 const today = () => new Date().toISOString().slice(0, 10);
 const randomToken = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join("");
 
@@ -372,7 +376,7 @@ function headers(origin, extra = {}) {
     Vary: "Origin",
     "Access-Control-Allow-Origin": origin,
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Gemini-Key",
     "Access-Control-Expose-Headers": "X-Words-Used, X-Words-Left, X-Voice-Engine",
     ...extra
   };
@@ -930,6 +934,8 @@ export async function handleVoiceStudioRoute(request, env, url, ctx) {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: headers(origin) });
   const action = path.slice(PREFIX.length);
 
+  const ownKey = OWN_KEY_PATTERN.test(request.headers.get("X-Gemini-Key") || "") ? request.headers.get("X-Gemini-Key") : "";
+  if (ownKey) env = { ...env, VOICE_GEMINI_API_KEY: ownKey, SARVAM_API_KEY: "" };
   const country = request.cf?.country || request.headers.get("CF-IPCountry") || "";
   if (action === "config" && request.method === "GET") return reply(configReply(env, country), 200, origin);
   if (request.method !== "POST") return reply({ ok: false, error: "Use POST." }, 405, origin);
@@ -982,11 +988,11 @@ export async function handleVoiceStudioRoute(request, env, url, ctx) {
       if (!plan) return reply({ ok: false, error: AGES[body.age] && body.age !== "adult" ? "Child, teen, young and senior voices need the Gemini voice engine, which is not set up yet. Please try Adult or try again later." : "Voice is not set up yet. Please try again later." }, 503, origin);
 
       // The words charged depend on the engine this voice needs (see wordMultipliers).
-      const charged = chargedWords(words, plan, env);
-      if (!(await takeWords(db, token, charged))) {
+      const charged = ownKey ? 0 : chargedWords(words, plan, env);
+      if (charged && !(await takeWords(db, token, charged))) {
         return reply({ ok: false, error: `This needs ${charged} words but you have ${balance} left. Buy a pack to continue.`, code: "NO_WORDS", needed: charged, words: balance }, 402, origin);
       }
-      if (!(await reserveDaily(db, env, charged))) {
+      if (charged && !(await reserveDaily(db, env, charged))) {
         await giveWords(db, token, charged);
         return reply({ ok: false, error: "Text to Voice is very busy today. Please try again tomorrow." }, 429, origin);
       }
@@ -995,7 +1001,12 @@ export async function handleVoiceStudioRoute(request, env, url, ctx) {
       try {
         wav = await synthesize(env, plan, text);
       } catch (error) {
-        console.error("Voice generate failed", plan.engine, error);
+        console.error("Voice generate failed", plan.engine, ownKey ? classifyFailure(error) : error);
+        if (ownKey) {
+          // Their own key: say what Google said about it; our balance and health report are not involved.
+          const google = /"message"\s*:\s*"([^"]{1,200})/.exec(String(error?.message || ""))?.[1] || "Please check the key and try again.";
+          return reply({ ok: false, code: "OWN_KEY", error: `Google did not make the voice with your key: ${google}` }, 502, origin);
+        }
         await Promise.all([giveWords(db, token, charged), releaseDaily(db, charged)]);
         const kind = classifyFailure(error);
         const note = recordFailure(db, env, kind, error?.message).catch(() => {});
@@ -1034,7 +1045,7 @@ export async function handleVoiceStudioRoute(request, env, url, ctx) {
       if (text.length > MAX_TEXT_CHARS) return reply({ ok: false, error: "This text is too long for one go. Please split it into parts." }, 413, origin);
       const to = String(body.to || "");
       if (action === "translate" && !LANGUAGES[to]) return reply({ ok: false, error: "Choose a language to translate to." }, 400, origin);
-      if (!(await reserveTextCall(db, token))) return reply({ ok: false, error: "Today's limit for this tool is used up. Please try again tomorrow." }, 429, origin);
+      if (!ownKey && !(await reserveTextCall(db, token))) return reply({ ok: false, error: "Today's limit for this tool is used up. Please try again tomorrow." }, 429, origin);
       const out = action === "rewrite" ? await rewriteSpoken(env, text, body.dialect) : await translateText(env, text, to);
       if (!out) return reply({ ok: false, error: "Could not do that right now. Please try again." }, 502, origin);
       return reply({ ok: true, text: out.slice(0, MAX_TEXT_CHARS) }, 200, origin);
@@ -1045,7 +1056,7 @@ export async function handleVoiceStudioRoute(request, env, url, ctx) {
       if ((await walletWords(db, token)) === null) return reply({ ok: false, error: "Your wallet was not found. Please reload the page." }, 401, origin);
       const text = cleanText(body.text);
       if (!text) return reply({ ok: false, error: "Please type or paste some text first." }, 400, origin);
-      if (!engines(env).gemini || !(await reserveTextCall(db, token))) return reply({ ok: true, ...guessStyle(text) }, 200, origin);
+      if (!engines(env).gemini || (!ownKey && !(await reserveTextCall(db, token)))) return reply({ ok: true, ...guessStyle(text) }, 200, origin);
       const chosen = await chooseStyle(env, text);
       return reply({ ok: true, ...chosen }, 200, origin);
     }
