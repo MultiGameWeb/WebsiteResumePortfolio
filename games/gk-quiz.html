@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="te">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10131f">
+<title>GK Quiz | SiteCraft</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:radial-gradient(ellipse at 15% 0%,#2a1c55 0%,transparent 55%),radial-gradient(ellipse at 90% 100%,#43163a 0%,transparent 50%),#10131f;color:#fbf9ff;font-family:Inter,system-ui,-apple-system,"Segoe UI","Noto Sans Telugu",sans-serif}
+body{overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+.screen{display:none;position:absolute;inset:0;overflow-y:auto;padding:14px}
+.screen.on{display:flex;flex-direction:column}
+.wrap{width:100%;max-width:620px;margin:auto;display:flex;flex-direction:column;gap:11px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+h1{margin:0;font-size:26px;font-weight:900;text-align:center}
+h2{margin:0;font-size:20px;text-align:center}
+.sub{margin:0;text-align:center;color:#bdb6ce;font-size:13px;line-height:1.6}
+.pill{border:1px solid rgba(255,255,255,.16);border-radius:10px;background:rgba(255,255,255,.06);padding:7px 12px;font-size:13px;font-weight:800;min-height:36px}
+.pill.sel{background:linear-gradient(110deg,#7c3aed,#db2777);border-color:transparent}
+.pill:disabled{opacity:.35;cursor:default}
+.cats{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
+.cat{display:flex;flex-direction:column;align-items:center;gap:3px;padding:13px 6px;border:1px solid rgba(216,180,254,.2);border-radius:15px;background:linear-gradient(145deg,rgba(255,255,255,.085),rgba(255,255,255,.025))}
+.cat:hover{border-color:#a78bfa}
+.cat .i{font-size:27px;line-height:1.1}
+.cat b{font-size:13.5px}
+.cat small{color:#bdb6ce;font-size:11px}
+.cat.mix{grid-column:1/-1;background:linear-gradient(110deg,rgba(124,58,237,.55),rgba(219,39,119,.45))}
+.stat{font-size:14px;font-weight:800;white-space:nowrap}
+#timeTrack{height:8px;border-radius:5px;background:rgba(255,255,255,.1);overflow:hidden}
+#timeBar{height:100%;width:100%;background:#34d399}
+#question{margin:0;padding:18px 14px;border:1px solid rgba(216,180,254,.22);border-radius:16px;background:rgba(255,255,255,.06);font-size:18px;font-weight:800;line-height:1.5;text-align:center;overflow-wrap:anywhere}
+#options{display:grid;gap:9px}
+.opt{display:flex;align-items:center;gap:10px;min-height:52px;padding:9px 12px;border:2px solid rgba(255,255,255,.14);border-radius:13px;background:rgba(255,255,255,.055);text-align:left;font-size:15px;font-weight:700;line-height:1.35}
+.opt i{flex:0 0 27px;height:27px;border-radius:8px;background:rgba(255,255,255,.12);display:grid;place-items:center;font-style:normal;font-size:12px}
+.opt.right{border-color:#34d399;background:rgba(52,211,153,.28)}
+.opt.wrong{border-color:#f87171;background:rgba(248,113,113,.28)}
+.opt.gone{visibility:hidden}
+#message{min-height:22px;margin:0;text-align:center;font-size:15px;font-weight:900}
+.big{border:0;border-radius:13px;padding:13px;background:linear-gradient(110deg,#7c3aed,#db2777);font-weight:900;font-size:16px}
+#score-big{font-size:46px;font-weight:900;text-align:center;color:#fcd34d;line-height:1.1}
+.review{border:1px solid rgba(255,255,255,.12);border-radius:12px;background:rgba(255,255,255,.045);padding:10px 12px;font-size:13px;line-height:1.55}
+.review b{display:block}
+.review span{color:#6ee7b7;font-weight:800}
+@media(max-height:560px){.screen{padding:8px}.wrap{gap:6px}#question{padding:9px 10px;font-size:15px}#options{gap:6px}.opt{min-height:40px;padding:5px 10px;font-size:13.5px}h1{font-size:20px}.cat{padding:7px 4px;gap:0}.cat .i{font-size:20px}#message{min-height:18px;font-size:13px}.pill{padding:5px 10px;min-height:30px;font-size:12px}}
+@media(orientation:landscape){.cats{grid-template-columns:repeat(4,1fr)}.cat.mix{grid-column:span 2}#options{grid-template-columns:1fr 1fr}}
+/* Small or sideways phones: fit all topics on one screen. */
+@media(max-height:480px) and (orientation:portrait){.cats{grid-template-columns:repeat(3,1fr);gap:7px}.cat b{font-size:12px;text-align:center}}
+@media(max-height:300px){.wrap{gap:4px}.sub{font-size:11.5px;line-height:1.4}.cats{gap:6px}}
+</style>
+</head>
+<body>
+<section class="screen on" id="home">
+  <div class="wrap">
+    <div class="row">
+      <div style="display:flex;gap:6px"><button class="pill" type="button" data-lang="te">తెలుగు</button><button class="pill" type="button" data-lang="en">English</button></div>
+      <button class="pill" type="button" data-sound></button>
+    </div>
+    <h1 data-t="title"></h1>
+    <p class="sub" data-t="rules"></p>
+    <div class="cats" id="cats"></div>
+  </div>
+</section>
+
+<section class="screen" id="play">
+  <div class="wrap">
+    <div class="row"><button class="pill" type="button" id="quit">✕</button><span class="stat" id="count"></span><span class="stat" id="lives"></span><span class="stat">⭐ <span id="score">0</span></span></div>
+    <div id="timeTrack"><div id="timeBar"></div></div>
+    <p id="question"></p>
+    <div id="options"></div>
+    <p id="message" role="status" aria-live="polite"></p>
+    <div class="row">
+      <button class="pill" type="button" id="fifty">50 : 50</button>
+      <span class="stat" id="seconds"></span>
+      <button class="pill" type="button" id="skip"></button>
+    </div>
+  </div>
+</section>
+
+<section class="screen" id="end">
+  <div class="wrap">
+    <h2 id="endTitle"></h2>
+    <div id="score-big"></div>
+    <p class="sub" id="endSummary"></p>
+    <button class="big" type="button" id="again"></button>
+    <button class="pill" type="button" id="back"></button>
+    <div id="review" style="display:flex;flex-direction:column;gap:8px"></div>
+  </div>
+</section>
+
+<script>
+'use strict';
+// Each entry: [question in English, options in English, question in Telugu, options in Telugu].
+// The first option is always the correct one; options are shuffled when shown.
+const BANK = {
+india: [
+["What is the national animal of India?",["Tiger","Lion","Elephant","Leopard"],"భారతదేశ జాతీయ జంతువు ఏది?",["పులి","సింహం","ఏనుగు","చిరుత"]],
+["What is the national bird of India?",["Peacock","Parrot","Swan","Eagle"],"భారతదేశ జాతీయ పక్షి ఏది?",["నెమలి","రామచిలుక","హంస","గద్ద"]],
+["What is the national flower of India?",["Lotus","Rose","Jasmine","Sunflower"],"భారతదేశ జాతీయ పుష్పం ఏది?",["తామర","గులాబీ","మల్లె","పొద్దుతిరుగుడు"]],
+["What is the national tree of India?",["Banyan","Neem","Peepal","Mango"],"భారతదేశ జాతీయ వృక్షం ఏది?",["మర్రి","వేప","రావి","మామిడి"]],
+["What is the national fruit of India?",["Mango","Banana","Apple","Guava"],"భారతదేశ జాతీయ ఫలం ఏది?",["మామిడి","అరటి","ఆపిల్","జామ"]],
+["Who wrote the national anthem 'Jana Gana Mana'?",["Rabindranath Tagore","Bankim Chandra Chattopadhyay","Sarojini Naidu","Muhammad Iqbal"],"జాతీయ గీతం 'జన గణ మన' ఎవరు రాశారు?",["రవీంద్రనాథ్ ఠాగూర్","బంకిం చంద్ర ఛటర్జీ","సరోజినీ నాయుడు","మహమ్మద్ ఇక్బాల్"]],
+["Who wrote 'Vande Mataram'?",["Bankim Chandra Chattopadhyay","Rabindranath Tagore","Subramania Bharati","Gurajada Apparao"],"'వందే మాతరం' ఎవరు రాశారు?",["బంకిం చంద్ర ఛటర్జీ","రవీంద్రనాథ్ ఠాగూర్","సుబ్రమణ్య భారతి","గురజాడ అప్పారావు"]],
+["On whose design is the Indian national flag based?",["Pingali Venkayya","Mahatma Gandhi","Jawaharlal Nehru","B. R. Ambedkar"],"భారత జాతీయ పతాకానికి మూల రూపకల్పన చేసింది ఎవరు?",["పింగళి వెంకయ్య","మహాత్మా గాంధీ","జవహర్‌లాల్ నెహ్రూ","బి. ఆర్. అంబేడ్కర్"]],
+["How many spokes does the Ashoka Chakra in the flag have?",["24","22","26","28"],"జాతీయ పతాకంలోని అశోక చక్రంలో ఎన్ని ఆకులు ఉంటాయి?",["24","22","26","28"]],
+["When did the Constitution of India come into effect?",["26 January 1950","15 August 1947","26 November 1949","2 October 1950"],"భారత రాజ్యాంగం ఎప్పుడు అమల్లోకి వచ్చింది?",["1950 జనవరి 26","1947 ఆగస్టు 15","1949 నవంబర్ 26","1950 అక్టోబర్ 2"]],
+["Who chaired the Drafting Committee of the Constitution?",["B. R. Ambedkar","Rajendra Prasad","Jawaharlal Nehru","Vallabhbhai Patel"],"రాజ్యాంగ ముసాయిదా కమిటీ అధ్యక్షుడు ఎవరు?",["బి. ఆర్. అంబేడ్కర్","రాజేంద్ర ప్రసాద్","జవహర్‌లాల్ నెహ్రూ","వల్లభభాయ్ పటేల్"]],
+["Who was the first President of India?",["Rajendra Prasad","S. Radhakrishnan","Zakir Husain","Jawaharlal Nehru"],"భారతదేశ తొలి రాష్ట్రపతి ఎవరు?",["రాజేంద్ర ప్రసాద్","సర్వేపల్లి రాధాకృష్ణన్","జాకీర్ హుస్సేన్","జవహర్‌లాల్ నెహ్రూ"]],
+["Who was the first woman Prime Minister of India?",["Indira Gandhi","Sarojini Naidu","Pratibha Patil","Sushma Swaraj"],"భారతదేశ తొలి మహిళా ప్రధాని ఎవరు?",["ఇందిరా గాంధీ","సరోజినీ నాయుడు","ప్రతిభా పాటిల్","సుష్మా స్వరాజ్"]],
+["Which bank issues currency notes in India?",["Reserve Bank of India","State Bank of India","Bank of India","Indian Bank"],"భారతదేశంలో కరెన్సీ నోట్లను జారీ చేసే బ్యాంకు ఏది?",["రిజర్వ్ బ్యాంక్ ఆఫ్ ఇండియా","స్టేట్ బ్యాంక్ ఆఫ్ ఇండియా","బ్యాంక్ ఆఫ్ ఇండియా","ఇండియన్ బ్యాంక్"]],
+["What is the national aquatic animal of India?",["River dolphin","Crocodile","Blue whale","Turtle"],"భారతదేశ జాతీయ జలచర జంతువు ఏది?",["నదీ డాల్ఫిన్","మొసలి","నీలి తిమింగలం","తాబేలు"]],
+["What is the upper house of the Indian Parliament called?",["Rajya Sabha","Lok Sabha","Vidhan Sabha","Gram Sabha"],"భారత పార్లమెంటులో ఎగువ సభను ఏమంటారు?",["రాజ్యసభ","లోక్‌సభ","శాసనసభ","గ్రామ సభ"]],
+["What is the minimum voting age in India?",["18","16","21","25"],"భారతదేశంలో ఓటు వేయడానికి కనీస వయస్సు ఎంత?",["18","16","21","25"]],
+["The national emblem of India is taken from the Lion Capital at which place?",["Sarnath","Sanchi","Bodh Gaya","Ellora"],"భారత జాతీయ చిహ్నం ఏ ప్రదేశంలోని సింహ స్తంభం నుంచి తీసుకున్నారు?",["సారనాథ్","సాంచీ","బుద్ధ గయ","ఎల్లోరా"]],
+["'Satyameva Jayate' is taken from which text?",["Mundaka Upanishad","Rigveda","Bhagavad Gita","Ramayana"],"'సత్యమేవ జయతే' ఏ గ్రంథం నుంచి తీసుకున్నారు?",["ముండకోపనిషత్తు","ఋగ్వేదం","భగవద్గీత","రామాయణం"]],
+["What is India's space agency called?",["ISRO","DRDO","NASA","BARC"],"భారత అంతరిక్ష పరిశోధన సంస్థ పేరు ఏమిటి?",["ఇస్రో","డీఆర్‌డీవో","నాసా","బార్క్"]],
+["What was India's first satellite?",["Aryabhata","Bhaskara","Rohini","INSAT"],"భారతదేశ తొలి ఉపగ్రహం ఏది?",["ఆర్యభట్ట","భాస్కర","రోహిణి","ఇన్‌శాట్"]],
+["What was the name of the Chandrayaan-3 lander?",["Vikram","Pragyan","Aditya","Dhruv"],"చంద్రయాన్-3 ల్యాండర్ పేరు ఏమిటి?",["విక్రమ్","ప్రజ్ఞాన్","ఆదిత్య","ధ్రువ్"]],
+["Who was the first Indian to travel into space?",["Rakesh Sharma","Kalpana Chawla","Sunita Williams","Vikram Sarabhai"],"అంతరిక్షంలోకి వెళ్ళిన తొలి భారతీయుడు ఎవరు?",["రాకేష్ శర్మ","కల్పనా చావ్లా","సునీతా విలియమ్స్","విక్రమ్ సారాభాయ్"]],
+["What is India's highest civilian award?",["Bharat Ratna","Padma Vibhushan","Padma Shri","Param Vir Chakra"],"భారతదేశ అత్యున్నత పౌర పురస్కారం ఏది?",["భారతరత్న","పద్మ విభూషణ్","పద్మశ్రీ","పరమవీర చక్ర"]]
+],
+telugu: [
+["What is the capital of Telangana?",["Hyderabad","Warangal","Karimnagar","Nizamabad"],"తెలంగాణ రాజధాని ఏది?",["హైదరాబాద్","వరంగల్","కరీంనగర్","నిజామాబాద్"]],
+["When was Telangana formed as a state?",["2 June 2014","1 November 1956","15 August 2014","26 January 2014"],"తెలంగాణ రాష్ట్రం ఎప్పుడు ఏర్పడింది?",["2014 జూన్ 2","1956 నవంబర్ 1","2014 ఆగస్టు 15","2014 జనవరి 26"]],
+["Which is the longest river flowing through the Telugu states?",["Godavari","Krishna","Penna","Tungabhadra"],"తెలుగు రాష్ట్రాల గుండా ప్రవహించే అతి పొడవైన నది ఏది?",["గోదావరి","కృష్ణా","పెన్నా","తుంగభద్ర"]],
+["In which city is the Charminar?",["Hyderabad","Vijayawada","Warangal","Kurnool"],"చార్మినార్ ఏ నగరంలో ఉంది?",["హైదరాబాద్","విజయవాడ","వరంగల్","కర్నూలు"]],
+["Which classical dance comes from Andhra Pradesh?",["Kuchipudi","Kathak","Bharatanatyam","Kathakali"],"ఆంధ్రప్రదేశ్‌లో పుట్టిన శాస్త్రీయ నృత్యం ఏది?",["కూచిపూడి","కథక్","భరతనాట్యం","కథాకళి"]],
+["Who was the first Chief Minister of Andhra Pradesh, formed in 1956?",["Neelam Sanjiva Reddy","Tanguturi Prakasam","N. T. Rama Rao","Kasu Brahmananda Reddy"],"1956లో ఏర్పడిన ఆంధ్రప్రదేశ్ తొలి ముఖ్యమంత్రి ఎవరు?",["నీలం సంజీవరెడ్డి","టంగుటూరి ప్రకాశం","ఎన్. టి. రామారావు","కాసు బ్రహ్మానంద రెడ్డి"]],
+["Who gave up their life fasting for a separate Andhra state?",["Potti Sriramulu","Alluri Sitarama Raju","Tanguturi Prakasam","Kandukuri Veeresalingam"],"ప్రత్యేక ఆంధ్ర రాష్ట్రం కోసం నిరాహార దీక్ష చేసి ప్రాణత్యాగం చేసింది ఎవరు?",["పొట్టి శ్రీరాములు","అల్లూరి సీతారామరాజు","టంగుటూరి ప్రకాశం","కందుకూరి వీరేశలింగం"]],
+["On which river is the Nagarjuna Sagar dam?",["Krishna","Godavari","Penna","Manjira"],"నాగార్జున సాగర్ ఆనకట్ట ఏ నదిపై ఉంది?",["కృష్ణా","గోదావరి","పెన్నా","మంజీరా"]],
+["On which river is the Polavaram project?",["Godavari","Krishna","Vamsadhara","Penna"],"పోలవరం ప్రాజెక్టు ఏ నదిపై ఉంది?",["గోదావరి","కృష్ణా","వంశధార","పెన్నా"]],
+["What is the state bird of Telangana?",["Indian roller (Palapitta)","Peacock","Parrot","Sparrow"],"తెలంగాణ రాష్ట్ర పక్షి ఏది?",["పాలపిట్ట","నెమలి","రామచిలుక","పిచ్చుక"]],
+["Which is Telangana's festival of flowers?",["Bathukamma","Bonalu","Ugadi","Sankranti"],"తెలంగాణ పూల పండుగ ఏది?",["బతుకమ్మ","బోనాలు","ఉగాది","సంక్రాంతి"]],
+["Which large freshwater lake lies between the Krishna and Godavari deltas?",["Kolleru","Pulicat","Hussain Sagar","Osman Sagar"],"కృష్ణా, గోదావరి డెల్టాల మధ్య ఉన్న పెద్ద మంచినీటి సరస్సు ఏది?",["కొల్లేరు","పులికాట్","హుస్సేన్ సాగర్","ఉస్మాన్ సాగర్"]],
+["Who wrote 'Maa Telugu Talliki'?",["Sankarambadi Sundarachari","Gurajada Apparao","Rayaprolu Subba Rao","Sri Sri"],"'మా తెలుగు తల్లికి' గీతం ఎవరు రాశారు?",["శంకరంబాడి సుందరాచారి","గురజాడ అప్పారావు","రాయప్రోలు సుబ్బారావు","శ్రీశ్రీ"]],
+["Who wrote the Telangana state song 'Jaya Jaya He Telangana'?",["Ande Sri","Gaddar","Kaloji Narayana Rao","Dasarathi"],"తెలంగాణ రాష్ట్ర గీతం 'జయ జయహే తెలంగాణ' ఎవరు రాశారు?",["అందెశ్రీ","గద్దర్","కాళోజీ నారాయణరావు","దాశరథి"]],
+["The Ramappa temple, a UNESCO heritage site, is in which district?",["Mulugu","Nalgonda","Medak","Adilabad"],"యునెస్కో వారసత్వ సంపదగా గుర్తించిన రామప్ప దేవాలయం ఏ జిల్లాలో ఉంది?",["ములుగు","నల్గొండ","మెదక్","ఆదిలాబాద్"]],
+["Who is known as the Adikavi (first poet) of Telugu?",["Nannaya","Tikkana","Errana","Potana"],"తెలుగులో ఆదికవి అని ఎవరిని అంటారు?",["నన్నయ","తిక్కన","ఎర్రన","పోతన"]],
+["Who wrote 'Amuktamalyada'?",["Sri Krishnadevaraya","Allasani Peddana","Tenali Ramakrishna","Srinatha"],"'ఆముక్తమాల్యద' ఎవరు రచించారు?",["శ్రీకృష్ణదేవరాయలు","అల్లసాని పెద్దన","తెనాలి రామకృష్ణుడు","శ్రీనాథుడు"]],
+["Which famous play did Gurajada Apparao write?",["Kanyasulkam","Satya Harischandra","Varavikrayam","Pratapa Rudriyam"],"గురజాడ అప్పారావు రాసిన ప్రసిద్ధ నాటకం ఏది?",["కన్యాశుల్కం","సత్య హరిశ్చంద్ర","వరవిక్రయం","ప్రతాపరుద్రీయం"]],
+["Where is the Satish Dhawan Space Centre?",["Sriharikota","Visakhapatnam","Kakinada","Machilipatnam"],"సతీష్ ధావన్ అంతరిక్ష కేంద్రం ఎక్కడ ఉంది?",["శ్రీహరికోట","విశాఖపట్నం","కాకినాడ","మచిలీపట్నం"]],
+["Which city is called the City of Pearls?",["Hyderabad","Visakhapatnam","Tirupati","Warangal"],"'ముత్యాల నగరం' అని ఏ నగరానికి పేరు?",["హైదరాబాద్","విశాఖపట్నం","తిరుపతి","వరంగల్"]],
+["Araku Valley is well known for which crop?",["Coffee","Cotton","Sugarcane","Tobacco"],"అరకు లోయ ఏ పంటకు ప్రసిద్ధి?",["కాఫీ","పత్తి","చెరకు","పొగాకు"]],
+["What is Kondapalli famous for?",["Wooden toys","Silk sarees","Brass lamps","Carpets"],"కొండపల్లి దేనికి ప్రసిద్ధి?",["చెక్క బొమ్మలు","పట్టు చీరలు","ఇత్తడి దీపాలు","తివాచీలు"]],
+["What is Pochampally famous for?",["Ikat sarees","Wooden toys","Glass bangles","Stone idols"],"పోచంపల్లి దేనికి ప్రసిద్ధి?",["ఇక్కత్ చీరలు","చెక్క బొమ్మలు","గాజులు","రాతి విగ్రహాలు"]],
+["Which Telugu leader became Prime Minister of India?",["P. V. Narasimha Rao","Neelam Sanjiva Reddy","N. T. Rama Rao","V. V. Giri"],"భారత ప్రధాని అయిన తెలుగు నేత ఎవరు?",["పి. వి. నరసింహారావు","నీలం సంజీవరెడ్డి","ఎన్. టి. రామారావు","వి. వి. గిరి"]],
+["Who led the Rampa Rebellion against the British in 1922-24?",["Alluri Sitarama Raju","Komaram Bheem","Uyyalawada Narasimha Reddy","Potti Sriramulu"],"1922-24లో బ్రిటిష్ వారిపై రంప విప్లవాన్ని నడిపింది ఎవరు?",["అల్లూరి సీతారామరాజు","కొమరం భీం","ఉయ్యాలవాడ నరసింహారెడ్డి","పొట్టి శ్రీరాములు"]]
+],
+history: [
+["In which year did India become independent?",["1947","1945","1950","1942"],"భారతదేశానికి స్వాతంత్ర్యం ఏ సంవత్సరంలో వచ్చింది?",["1947","1945","1950","1942"]],
+["Which of these was a city of the Indus Valley Civilisation?",["Harappa","Pataliputra","Ujjain","Kanchipuram"],"వీటిలో సింధు లోయ నాగరికతకు చెందిన నగరం ఏది?",["హరప్పా","పాటలీపుత్రం","ఉజ్జయిని","కాంచీపురం"]],
+["Who founded the Maurya Empire?",["Chandragupta Maurya","Ashoka","Bindusara","Samudragupta"],"మౌర్య సామ్రాజ్య స్థాపకుడు ఎవరు?",["చంద్రగుప్త మౌర్యుడు","అశోకుడు","బిందుసారుడు","సముద్రగుప్తుడు"]],
+["After which war did Ashoka turn to Buddhism?",["Kalinga War","Panipat War","Plassey War","Kurukshetra War"],"ఏ యుద్ధం తర్వాత అశోకుడు బౌద్ధమతం స్వీకరించాడు?",["కళింగ యుద్ధం","పానిపట్టు యుద్ధం","ప్లాసీ యుద్ధం","కురుక్షేత్ర యుద్ధం"]],
+["Who built the Taj Mahal?",["Shah Jahan","Akbar","Jahangir","Aurangzeb"],"తాజ్ మహల్ నిర్మించింది ఎవరు?",["షాజహాన్","అక్బర్","జహంగీర్","ఔరంగజేబు"]],
+["Who began building the Qutub Minar?",["Qutb-ud-din Aibak","Iltutmish","Alauddin Khalji","Sher Shah Suri"],"కుతుబ్ మినార్ నిర్మాణాన్ని ప్రారంభించింది ఎవరు?",["కుతుబుద్దీన్ ఐబక్","ఇల్‌టుట్‌మిష్","అల్లావుద్దీన్ ఖిల్జీ","షేర్ షా సూరి"]],
+["Who founded the Mughal Empire in India?",["Babur","Humayun","Akbar","Timur"],"భారతదేశంలో మొఘల్ సామ్రాజ్య స్థాపకుడు ఎవరు?",["బాబర్","హుమాయూన్","అక్బర్","తైమూర్"]],
+["In which year was the First Battle of Panipat fought?",["1526","1556","1761","1498"],"మొదటి పానిపట్టు యుద్ధం ఏ సంవత్సరంలో జరిగింది?",["1526","1556","1761","1498"]],
+["In which year was the Battle of Plassey?",["1757","1764","1857","1707"],"ప్లాసీ యుద్ధం ఏ సంవత్సరంలో జరిగింది?",["1757","1764","1857","1707"]],
+["In which year was the First War of Indian Independence?",["1857","1885","1905","1757"],"ప్రథమ భారత స్వాతంత్ర్య సంగ్రామం ఏ సంవత్సరంలో జరిగింది?",["1857","1885","1905","1757"]],
+["In which year did the Jallianwala Bagh massacre happen?",["1919","1921","1930","1915"],"జలియన్‌వాలా బాగ్ దురంతం ఏ సంవత్సరంలో జరిగింది?",["1919","1921","1930","1915"]],
+["In which year was Gandhi's Dandi Salt March?",["1930","1920","1942","1919"],"గాంధీజీ దండి ఉప్పు సత్యాగ్రహ యాత్ర ఏ సంవత్సరంలో జరిగింది?",["1930","1920","1942","1919"]],
+["In which year did the Quit India Movement begin?",["1942","1930","1920","1946"],"క్విట్ ఇండియా ఉద్యమం ఏ సంవత్సరంలో మొదలైంది?",["1942","1930","1920","1946"]],
+["Who declared 'Swaraj is my birthright'?",["Bal Gangadhar Tilak","Lala Lajpat Rai","Gopal Krishna Gokhale","Bhagat Singh"],"'స్వరాజ్యం నా జన్మహక్కు' అని ప్రకటించింది ఎవరు?",["బాల గంగాధర్ తిలక్","లాలా లజపత్ రాయ్","గోపాలకృష్ణ గోఖలే","భగత్ సింగ్"]],
+["Who led the Azad Hind Fauj (Indian National Army) in the 1940s?",["Subhas Chandra Bose","Bhagat Singh","Chandrasekhar Azad","Vallabhbhai Patel"],"1940లలో ఆజాద్ హింద్ ఫౌజ్‌కు నాయకత్వం వహించింది ఎవరు?",["సుభాష్ చంద్రబోస్","భగత్ సింగ్","చంద్రశేఖర్ ఆజాద్","వల్లభభాయ్ పటేల్"]],
+["Who is called the Iron Man of India?",["Vallabhbhai Patel","Subhas Chandra Bose","Lal Bahadur Shastri","Bal Gangadhar Tilak"],"'భారతదేశ ఉక్కు మనిషి' అని ఎవరిని అంటారు?",["సర్దార్ వల్లభభాయ్ పటేల్","సుభాష్ చంద్రబోస్","లాల్ బహదూర్ శాస్త్రి","బాల గంగాధర్ తిలక్"]],
+["In which year was the Indian National Congress founded?",["1885","1857","1905","1920"],"భారత జాతీయ కాంగ్రెస్ ఏ సంవత్సరంలో స్థాపించారు?",["1885","1857","1905","1920"]],
+["Who founded the Vijayanagara Empire?",["Harihara and Bukka","Krishnadevaraya","Prataparudra","Pulakeshin II"],"విజయనగర సామ్రాజ్యాన్ని స్థాపించింది ఎవరు?",["హరిహర, బుక్కరాయలు","శ్రీకృష్ణదేవరాయలు","ప్రతాపరుద్రుడు","రెండవ పులకేశి"]],
+["What was the capital of the Kakatiyas?",["Orugallu (Warangal)","Hampi","Amaravati","Golconda"],"కాకతీయుల రాజధాని ఏది?",["ఓరుగల్లు (వరంగల్)","హంపి","అమరావతి","గోల్కొండ"]],
+["Which queen ruled the Kakatiya kingdom?",["Rudrama Devi","Jhansi Lakshmibai","Razia Sultana","Ahilyabai Holkar"],"కాకతీయ రాజ్యాన్ని పాలించిన రాణి ఎవరు?",["రుద్రమదేవి","ఝాన్సీ లక్ష్మీబాయి","రజియా సుల్తానా","అహల్యాబాయి హోల్కర్"]],
+["Which sea explorer reached India by sea in 1498?",["Vasco da Gama","Columbus","Magellan","Marco Polo"],"1498లో సముద్ర మార్గంలో భారతదేశానికి చేరిన నావికుడు ఎవరు?",["వాస్కోడిగామా","కొలంబస్","మాజిలాన్","మార్కో పోలో"]],
+["Where did Buddha give his first sermon?",["Sarnath","Lumbini","Bodh Gaya","Kushinagar"],"బుద్ధుడు తొలి ధర్మోపదేశం ఎక్కడ చేశాడు?",["సారనాథ్","లుంబిని","బుద్ధ గయ","కుశీనగర్"]],
+["What was ancient Nalanda famous as?",["A university","A port","A fort","A gold mine"],"ప్రాచీన నలందా దేనిగా ప్రసిద్ధి?",["విశ్వవిద్యాలయం","ఓడరేవు","కోట","బంగారు గని"]],
+["In which year did the Second World War end?",["1945","1939","1918","1950"],"రెండవ ప్రపంచ యుద్ధం ఏ సంవత్సరంలో ముగిసింది?",["1945","1939","1918","1950"]]
+],
+geo: [
+["Which is the largest Indian state by area?",["Rajasthan","Madhya Pradesh","Maharashtra","Uttar Pradesh"],"విస్తీర్ణంలో భారతదేశంలో అతిపెద్ద రాష్ట్రం ఏది?",["రాజస్థాన్","మధ్యప్రదేశ్","మహారాష్ట్ర","ఉత్తరప్రదేశ్"]],
+["Which is the smallest Indian state by area?",["Goa","Sikkim","Tripura","Nagaland"],"విస్తీర్ణంలో భారతదేశంలో అతి చిన్న రాష్ట్రం ఏది?",["గోవా","సిక్కిం","త్రిపుర","నాగాలాండ్"]],
+["Which is the highest mountain above sea level in the world?",["Everest","K2","Kanchenjunga","Nanda Devi"],"ప్రపంచంలో సముద్ర మట్టం నుంచి అత్యంత ఎత్తైన పర్వతం ఏది?",["ఎవరెస్ట్","కే2","కాంచనజంగా","నందా దేవి"]],
+["Which is the largest ocean?",["Pacific","Atlantic","Indian","Arctic"],"అతిపెద్ద మహాసముద్రం ఏది?",["పసిఫిక్","అట్లాంటిక్","హిందూ","ఆర్కిటిక్"]],
+["Which is the largest continent?",["Asia","Africa","Europe","North America"],"అతిపెద్ద ఖండం ఏది?",["ఆసియా","ఆఫ్రికా","ఐరోపా","ఉత్తర అమెరికా"]],
+["Which is the smallest continent?",["Australia","Europe","Antarctica","South America"],"అతి చిన్న ఖండం ఏది?",["ఆస్ట్రేలియా","ఐరోపా","అంటార్కిటికా","దక్షిణ అమెరికా"]],
+["Which river carries the most water in the world?",["Amazon","Nile","Ganga","Mississippi"],"ప్రపంచంలో అత్యధిక నీటిని మోసుకెళ్ళే నది ఏది?",["అమెజాన్","నైలు","గంగ","మిసిసిపి"]],
+["Which is the largest country by area?",["Russia","Canada","China","United States"],"విస్తీర్ణంలో అతిపెద్ద దేశం ఏది?",["రష్యా","కెనడా","చైనా","అమెరికా"]],
+["Which is the smallest country in the world?",["Vatican City","Monaco","Maldives","Singapore"],"ప్రపంచంలో అతి చిన్న దేశం ఏది?",["వాటికన్ సిటీ","మొనాకో","మాల్దీవులు","సింగపూర్"]],
+["What is the capital of Japan?",["Tokyo","Kyoto","Seoul","Beijing"],"జపాన్ రాజధాని ఏది?",["టోక్యో","క్యోటో","సియోల్","బీజింగ్"]],
+["What is the capital of Australia?",["Canberra","Sydney","Melbourne","Perth"],"ఆస్ట్రేలియా రాజధాని ఏది?",["కాన్‌బెర్రా","సిడ్నీ","మెల్‌బోర్న్","పెర్త్"]],
+["What is the capital of Kerala?",["Thiruvananthapuram","Kochi","Kozhikode","Thrissur"],"కేరళ రాజధాని ఏది?",["తిరువనంతపురం","కొచ్చి","కోజికోడ్","త్రిస్సూర్"]],
+["What is the capital of Odisha?",["Bhubaneswar","Cuttack","Puri","Rourkela"],"ఒడిశా రాజధాని ఏది?",["భువనేశ్వర్","కటక్","పూరీ","రూర్కెలా"]],
+["In which Indian state does the sun rise first?",["Arunachal Pradesh","Assam","West Bengal","Sikkim"],"భారతదేశంలో ముందుగా సూర్యోదయం ఏ రాష్ట్రంలో అవుతుంది?",["అరుణాచల్ ప్రదేశ్","అస్సాం","పశ్చిమ బెంగాల్","సిక్కిం"]],
+["Through how many Indian states does the Tropic of Cancer pass?",["8","6","7","9"],"కర్కాటక రేఖ భారతదేశంలో ఎన్ని రాష్ట్రాల గుండా వెళుతుంది?",["8","6","7","9"]],
+["Which is the largest hot desert in the world?",["Sahara","Thar","Gobi","Kalahari"],"ప్రపంచంలో అతిపెద్ద వేడి ఎడారి ఏది?",["సహారా","థార్","గోబీ","కలహారి"]],
+["Which country has the longest coastline?",["Canada","Australia","India","Russia"],"అతి పొడవైన తీరరేఖ ఉన్న దేశం ఏది?",["కెనడా","ఆస్ట్రేలియా","భారతదేశం","రష్యా"]],
+["Which strait separates India and Sri Lanka?",["Palk Strait","Bering Strait","Malacca Strait","Gibraltar Strait"],"భారతదేశం, శ్రీలంకలను వేరు చేసే జలసంధి ఏది?",["పాక్ జలసంధి","బేరింగ్ జలసంధి","మలక్కా జలసంధి","జిబ్రాల్టర్ జలసంధి"]],
+["Which Indian state has the longest coastline?",["Gujarat","Andhra Pradesh","Tamil Nadu","Maharashtra"],"భారతదేశంలో అతి పొడవైన తీరరేఖ ఉన్న రాష్ట్రం ఏది?",["గుజరాత్","ఆంధ్రప్రదేశ్","తమిళనాడు","మహారాష్ట్ర"]],
+["Kaziranga National Park is famous for which animal?",["One-horned rhinoceros","Lion","Giraffe","Snow leopard"],"కాజీరంగా జాతీయ ఉద్యానవనం ఏ జంతువుకు ప్రసిద్ధి?",["ఒంటి కొమ్ము ఖడ్గమృగం","సింహం","జిరాఫీ","మంచు చిరుత"]],
+["In which city is Dal Lake?",["Srinagar","Shimla","Udaipur","Nainital"],"దాల్ సరస్సు ఏ నగరంలో ఉంది?",["శ్రీనగర్","షిమ్లా","ఉదయపూర్","నైనిటాల్"]],
+["In which state is Chilika Lake?",["Odisha","Kerala","Gujarat","Assam"],"చిలికా సరస్సు ఏ రాష్ట్రంలో ఉంది?",["ఒడిశా","కేరళ","గుజరాత్","అస్సాం"]],
+["Gir forest in Gujarat is famous for which animal?",["Asiatic lion","Tiger","Elephant","Rhinoceros"],"గుజరాత్‌లోని గిర్ అడవి ఏ జంతువుకు ప్రసిద్ధి?",["ఆసియా సింహం","పులి","ఏనుగు","ఖడ్గమృగం"]]
+],
+science: [
+["Which planet is closest to the Sun?",["Mercury","Venus","Earth","Mars"],"సూర్యుడికి అతి దగ్గరగా ఉన్న గ్రహం ఏది?",["బుధుడు","శుక్రుడు","భూమి","అంగారకుడు"]],
+["Which is called the Red Planet?",["Mars","Jupiter","Venus","Saturn"],"'ఎర్ర గ్రహం' అని దేనిని అంటారు?",["అంగారకుడు","బృహస్పతి","శుక్రుడు","శని"]],
+["Which is the largest planet in the solar system?",["Jupiter","Saturn","Neptune","Earth"],"సౌర కుటుంబంలో అతిపెద్ద గ్రహం ఏది?",["బృహస్పతి","శని","నెప్ట్యూన్","భూమి"]],
+["Which planet is known for its bright rings?",["Saturn","Mars","Mercury","Venus"],"ప్రకాశవంతమైన వలయాలకు ప్రసిద్ధి చెందిన గ్రహం ఏది?",["శని","అంగారకుడు","బుధుడు","శుక్రుడు"]],
+["What is the chemical formula of water?",["H₂O","CO₂","O₂","NaCl"],"నీటి రసాయన సూత్రం ఏది?",["H₂O","CO₂","O₂","NaCl"]],
+["Which gas do plants take in to make food?",["Carbon dioxide","Oxygen","Nitrogen","Hydrogen"],"మొక్కలు ఆహారం తయారు చేసుకోవడానికి ఏ వాయువును తీసుకుంటాయి?",["కార్బన్ డై ఆక్సైడ్","ఆక్సిజన్","నైట్రోజన్","హైడ్రోజన్"]],
+["Which is the largest organ of the human body?",["Skin","Liver","Brain","Lungs"],"మానవ శరీరంలో అతిపెద్ద అవయవం ఏది?",["చర్మం","కాలేయం","మెదడు","ఊపిరితిత్తులు"]],
+["How many bones does an adult human have?",["206","201","256","306"],"పెద్దవారి శరీరంలో ఎన్ని ఎముకలు ఉంటాయి?",["206","201","256","306"]],
+["How many chambers does the human heart have?",["4","2","3","5"],"మానవ గుండెలో ఎన్ని గదులు ఉంటాయి?",["4","2","3","5"]],
+["Which blood group is called the universal donor?",["O negative","AB positive","A positive","B negative"],"'విశ్వ దాత' రక్త వర్గం ఏది?",["O నెగటివ్","AB పాజిటివ్","A పాజిటివ్","B నెగటివ్"]],
+["About how fast does light travel?",["3 lakh km per second","3 thousand km per second","340 m per second","30 km per second"],"కాంతి వేగం సుమారు ఎంత?",["సెకనుకు 3 లక్షల కి.మీ","సెకనుకు 3 వేల కి.మీ","సెకనుకు 340 మీటర్లు","సెకనుకు 30 కి.మీ"]],
+["Sunlight helps the body make which vitamin?",["Vitamin D","Vitamin A","Vitamin B12","Vitamin C"],"సూర్యకాంతి వల్ల శరీరంలో ఏ విటమిన్ తయారవుతుంది?",["విటమిన్ D","విటమిన్ A","విటమిన్ B12","విటమిన్ C"]],
+["Lack of Vitamin C causes which disease?",["Scurvy","Rickets","Night blindness","Beriberi"],"విటమిన్ C లోపం వల్ల వచ్చే వ్యాధి ఏది?",["స్కర్వీ","రికెట్స్","రేచీకటి","బెరిబెరి"]],
+["What is the chemical symbol of gold?",["Au","Ag","Gd","Go"],"బంగారం రసాయన సంకేతం ఏది?",["Au","Ag","Gd","Go"]],
+["Which is the hardest natural substance?",["Diamond","Iron","Gold","Granite"],"సహజ పదార్థాల్లో అత్యంత కఠినమైనది ఏది?",["వజ్రం","ఇనుము","బంగారం","గ్రానైట్"]],
+["What is the SI unit of force?",["Newton","Joule","Watt","Pascal"],"బలానికి SI ప్రమాణం ఏది?",["న్యూటన్","జౌల్","వాట్","పాస్కల్"]],
+["What is the SI unit of electric current?",["Ampere","Volt","Ohm","Watt"],"విద్యుత్ ప్రవాహానికి SI ప్రమాణం ఏది?",["ఆంపియర్","వోల్ట్","ఓమ్","వాట్"]],
+["At sea level, water boils at what temperature?",["100°C","90°C","120°C","80°C"],"సముద్ర మట్టం వద్ద నీరు ఎన్ని డిగ్రీల వద్ద మరుగుతుంది?",["100°C","90°C","120°C","80°C"]],
+["Which part is called the powerhouse of the cell?",["Mitochondria","Nucleus","Ribosome","Cell wall"],"కణ శక్తి కేంద్రం అని దేనిని అంటారు?",["మైటోకాండ్రియా","కేంద్రకం","రైబోజోమ్","కణ కవచం"]],
+["Which blood cells fight infection?",["White blood cells","Red blood cells","Platelets","Plasma"],"రోగ క్రిములతో పోరాడే రక్త కణాలు ఏవి?",["తెల్ల రక్త కణాలు","ఎర్ర రక్త కణాలు","ప్లేట్‌లెట్స్","ప్లాస్మా"]],
+["Which gas is most abundant in the air?",["Nitrogen","Oxygen","Carbon dioxide","Argon"],"గాలిలో అత్యధికంగా ఉండే వాయువు ఏది?",["నైట్రోజన్","ఆక్సిజన్","కార్బన్ డై ఆక్సైడ్","ఆర్గాన్"]],
+["Which organ makes insulin?",["Pancreas","Liver","Kidney","Stomach"],"ఇన్సులిన్‌ను తయారు చేసే అవయవం ఏది?",["క్లోమం","కాలేయం","మూత్రపిండం","జీర్ణాశయం"]],
+["Through which of these can sound NOT travel?",["Vacuum","Water","Air","Steel"],"వీటిలో దేని గుండా శబ్దం ప్రయాణించలేదు?",["శూన్యం","నీరు","గాలి","ఉక్కు"]],
+["C. V. Raman won the Nobel Prize for work on what?",["Scattering of light","Radioactivity","Gravity","Magnetism"],"సి. వి. రామన్‌కు దేనిపై చేసిన పరిశోధనకు నోబెల్ బహుమతి వచ్చింది?",["కాంతి పరిక్షేపణం","రేడియోధార్మికత","గురుత్వాకర్షణ","అయస్కాంతత్వం"]],
+["Who proposed the theory of relativity?",["Albert Einstein","Isaac Newton","Charles Darwin","Galileo"],"సాపేక్షతా సిద్ధాంతాన్ని ప్రతిపాదించింది ఎవరు?",["ఆల్బర్ట్ ఐన్‌స్టీన్","ఐజాక్ న్యూటన్","చార్లెస్ డార్విన్","గెలీలియో"]]
+],
+sports: [
+["How many players of one cricket team are on the field?",["11","9","10","12"],"క్రికెట్‌లో ఒక జట్టు తరఫున మైదానంలో ఎంతమంది ఆడతారు?",["11","9","10","12"]],
+["How many legal balls are there in a cricket over?",["6","5","8","10"],"క్రికెట్‌లో ఒక ఓవర్‌కు ఎన్ని సరైన బంతులు ఉంటాయి?",["6","5","8","10"]],
+["How long is a cricket pitch between the wickets?",["22 yards","20 yards","24 yards","18 yards"],"క్రికెట్ పిచ్‌పై రెండు వికెట్ల మధ్య దూరం ఎంత?",["22 గజాలు","20 గజాలు","24 గజాలు","18 గజాలు"]],
+["How many players of a kabaddi team are on the court?",["7","5","9","11"],"కబడ్డీలో ఒక జట్టు తరఫున కోర్టులో ఎంతమంది ఉంటారు?",["7","5","9","11"]],
+["How many players of a volleyball team are on the court?",["6","5","7","8"],"వాలీబాల్‌లో ఒక జట్టు తరఫున కోర్టులో ఎంతమంది ఉంటారు?",["6","5","7","8"]],
+["How often are the Summer Olympics usually held?",["Every 4 years","Every 2 years","Every 3 years","Every 5 years"],"వేసవి ఒలింపిక్స్ సాధారణంగా ఎన్నేళ్ళకోసారి జరుగుతాయి?",["4 ఏళ్ళకు","2 ఏళ్ళకు","3 ఏళ్ళకు","5 ఏళ్ళకు"]],
+["How many rings are in the Olympic symbol?",["5","4","6","7"],"ఒలింపిక్ చిహ్నంలో ఎన్ని వలయాలు ఉంటాయి?",["5","4","6","7"]],
+["Who won India's first individual Olympic gold medal?",["Abhinav Bindra","Neeraj Chopra","Leander Paes","P. T. Usha"],"భారతదేశానికి తొలి వ్యక్తిగత ఒలింపిక్ స్వర్ణం సాధించింది ఎవరు?",["అభినవ్ బింద్రా","నీరజ్ చోప్రా","లియాండర్ పేస్","పి. టి. ఉష"]],
+["Which event is Neeraj Chopra famous for?",["Javelin throw","Shot put","Long jump","Discus throw"],"నీరజ్ చోప్రా ఏ క్రీడాంశంలో ప్రసిద్ధి?",["జావెలిన్ త్రో","షాట్ పుట్","లాంగ్ జంప్","డిస్కస్ త్రో"]],
+["Which sport does P. V. Sindhu play?",["Badminton","Tennis","Table tennis","Squash"],"పి. వి. సింధు ఏ క్రీడలో ఆడతారు?",["బ్యాడ్మింటన్","టెన్నిస్","టేబుల్ టెన్నిస్","స్క్వాష్"]],
+["Viswanathan Anand is a champion of which game?",["Chess","Carrom","Billiards","Golf"],"విశ్వనాథన్ ఆనంద్ ఏ ఆటలో ఛాంపియన్?",["చదరంగం","క్యారమ్","బిలియర్డ్స్","గోల్ఫ్"]],
+["Which sport is Mary Kom known for?",["Boxing","Wrestling","Judo","Weightlifting"],"మేరీ కోమ్ ఏ క్రీడలో ప్రసిద్ధి?",["బాక్సింగ్","రెజ్లింగ్","జూడో","వెయిట్ లిఫ్టింగ్"]],
+["Major Dhyan Chand was a legend of which sport?",["Hockey","Football","Cricket","Kabaddi"],"మేజర్ ధ్యాన్‌చంద్ ఏ క్రీడలో దిగ్గజం?",["హాకీ","ఫుట్‌బాల్","క్రికెట్","కబడ్డీ"]],
+["Who captained India to its first Cricket World Cup win in 1983?",["Kapil Dev","Sunil Gavaskar","Mohinder Amarnath","Ravi Shastri"],"1983లో భారత్ తొలి క్రికెట్ ప్రపంచ కప్ గెలిచినప్పుడు కెప్టెన్ ఎవరు?",["కపిల్ దేవ్","సునీల్ గవాస్కర్","మొహిందర్ అమర్‌నాథ్","రవి శాస్త్రి"]],
+["Who captained India in the 2011 Cricket World Cup win?",["MS Dhoni","Virat Kohli","Sachin Tendulkar","Sourav Ganguly"],"2011 క్రికెట్ ప్రపంచ కప్ గెలిచిన భారత జట్టు కెప్టెన్ ఎవరు?",["ఎం. ఎస్. ధోని","విరాట్ కోహ్లీ","సచిన్ టెండూల్కర్","సౌరవ్ గంగూలీ"]],
+["Who scored the first double century in men's one-day internationals?",["Sachin Tendulkar","Virender Sehwag","Rohit Sharma","Chris Gayle"],"పురుషుల వన్డేల్లో తొలి డబుల్ సెంచరీ చేసింది ఎవరు?",["సచిన్ టెండూల్కర్","వీరేంద్ర సెహ్వాగ్","రోహిత్ శర్మ","క్రిస్ గేల్"]],
+["Who scored 400 not out in a Test innings?",["Brian Lara","Sachin Tendulkar","Matthew Hayden","Don Bradman"],"టెస్ట్ ఇన్నింగ్స్‌లో 400 పరుగులతో నాటౌట్‌గా నిలిచింది ఎవరు?",["బ్రయాన్ లారా","సచిన్ టెండూల్కర్","మాథ్యూ హేడెన్","డాన్ బ్రాడ్‌మన్"]],
+["Wimbledon is a famous tournament of which sport?",["Tennis","Golf","Badminton","Cricket"],"వింబుల్డన్ ఏ క్రీడకు చెందిన ప్రసిద్ధ టోర్నీ?",["టెన్నిస్","గోల్ఫ్","బ్యాడ్మింటన్","క్రికెట్"]],
+["The Thomas Cup is linked to which sport?",["Badminton","Tennis","Hockey","Football"],"థామస్ కప్ ఏ క్రీడకు సంబంధించినది?",["బ్యాడ్మింటన్","టెన్నిస్","హాకీ","ఫుట్‌బాల్"]],
+["When is National Sports Day celebrated in India?",["29 August","14 November","5 September","12 January"],"భారతదేశంలో జాతీయ క్రీడా దినోత్సవం ఎప్పుడు?",["ఆగస్టు 29","నవంబర్ 14","సెప్టెంబర్ 5","జనవరి 12"]],
+["Who was the first Indian woman to win an Olympic medal?",["Karnam Malleswari","P. T. Usha","Saina Nehwal","Mary Kom"],"ఒలింపిక్ పతకం సాధించిన తొలి భారతీయ మహిళ ఎవరు?",["కరణం మల్లీశ్వరి","పి. టి. ఉష","సైనా నెహ్వాల్","మేరీ కోమ్"]],
+["In which game do you hear the word 'checkmate'?",["Chess","Ludo","Carrom","Tennis"],"'చెక్‌మేట్' అనే పదం ఏ ఆటలో వినిపిస్తుంది?",["చదరంగం","లూడో","క్యారమ్","టెన్నిస్"]],
+["About how long is a marathon race?",["42 km","21 km","10 km","50 km"],"మారథాన్ పరుగు దూరం సుమారు ఎంత?",["42 కి.మీ","21 కి.మీ","10 కి.మీ","50 కి.మీ"]]
+]
+};
+
+const CATS = {
+  mix:{icon:'🎲',te:'అన్నీ కలిపి',en:'Mixed'},
+  india:{icon:'🇮🇳',te:'భారతదేశం',en:'India'},
+  telugu:{icon:'🏛️',te:'తెలుగు రాష్ట్రాలు',en:'Telugu states'},
+  history:{icon:'📜',te:'చరిత్ర',en:'History'},
+  geo:{icon:'🌍',te:'భూగోళం',en:'Geography'},
+  science:{icon:'🔬',te:'సైన్స్',en:'Science'},
+  sports:{icon:'🏏',te:'క్రీడలు',en:'Sports'}
+};
+const TEXT = {
+  te:{title:'🧠 GK క్విజ్',rules:'10 ప్రశ్నలు · ఒక్కోదానికి 20 సెకన్లు · ❤️ 3 lives<br>త్వరగా చెప్తే ఎక్కువ points. వరుసగా సరిగ్గా చెప్తే bonus.',best:'Best',questions:'ప్రశ్నలు',skip:'⏭ వదిలేయి',right:'✅ సరైన సమాధానం!',wrong:'❌ తప్పు',timeup:'⏰ సమయం అయిపోయింది',streak:'🔥 వరుసగా',done:'క్విజ్ పూర్తయింది!',over:'Lives అయిపోయాయి!',summary:(c,n)=>n+' ప్రశ్నల్లో '+c+' సరిగ్గా చెప్పారు',newBest:'🏆 కొత్త best score!',again:'మళ్ళీ ఆడు',back:'వేరే విభాగం',answer:'సమాధానం: ',quit:'క్విజ్ ఆపేయి'},
+  en:{title:'🧠 GK Quiz',rules:'10 questions · 20 seconds each · ❤️ 3 lives<br>Answer fast for more points. Answer in a row for a bonus.',best:'Best',questions:'questions',skip:'⏭ Skip',right:'✅ Correct!',wrong:'❌ Wrong',timeup:'⏰ Time is up',streak:'🔥 In a row:',done:'Quiz complete!',over:'Out of lives!',summary:(c,n)=>c+' correct out of '+n+' questions',newBest:'🏆 New best score!',again:'Play again',back:'Choose another topic',answer:'Answer: ',quit:'Stop the quiz'}
+};
+
+const ROUND = 10, SECONDS = 20, LIVES = 3;
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem('sc-gk-' + k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem('sc-gk-' + k, JSON.stringify(v)); }catch(e){} }
+};
+let lang = store.get('lang', 'te') === 'en' ? 'en' : 'te';
+let sound = store.get('sound', true) !== false;
+let game = null, audio = null;
+const t = () => TEXT[lang];
+const pool = cat => cat === 'mix'
+  ? Object.keys(BANK).flatMap(k => BANK[k].map((q, i) => k + ':' + i))
+  : BANK[cat].map((q, i) => cat + ':' + i);
+const item = id => { const [k, i] = id.split(':'); return BANK[k][+i]; };
+const view = id => { const q = item(id), o = lang === 'te' ? 2 : 0; return { text: q[o], options: q[o + 1] }; };
+function shuffle(a){ for(let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+function beep(notes){
+  if(!sound) return;
+  try{
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    if(audio.state === 'suspended') audio.resume();
+    notes.forEach((f, i) => {
+      const o = audio.createOscillator(), g = audio.createGain(), at = audio.currentTime + i * .11;
+      o.type = 'triangle'; o.frequency.value = f;
+      g.gain.setValueAtTime(.16, at); g.gain.exponentialRampToValueAtTime(.001, at + .16);
+      o.connect(g); g.connect(audio.destination); o.start(at); o.stop(at + .17);
+    });
+  }catch(e){}
+}
+
+// Unseen questions come first, so repeats start only after the whole topic has been asked.
+function pick(cat){
+  const all = pool(cat);
+  let seen = store.get('seen', []);
+  if(!Array.isArray(seen)) seen = [];
+  let fresh = shuffle(all.filter(id => !seen.includes(id)));
+  if(fresh.length < ROUND){
+    const keep = fresh;
+    seen = seen.filter(id => !all.includes(id));
+    fresh = keep.concat(shuffle(all.filter(id => !keep.includes(id))));
+  }
+  return fresh.slice(0, ROUND + 1); // one spare for Skip
+}
+function markSeen(id){
+  const seen = store.get('seen', []);
+  const list = Array.isArray(seen) ? seen : [];
+  if(!list.includes(id)) list.push(id);
+  store.set('seen', list);
+}
+
+function show(screen){
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === screen));
+  $(screen).scrollTop = 0;
+}
+
+function renderHome(){
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-lang]').forEach(b => { b.classList.toggle('sel', b.dataset.lang === lang); b.setAttribute('aria-pressed', String(b.dataset.lang === lang)); });
+  document.querySelectorAll('[data-sound]').forEach(b => { b.textContent = sound ? '🔊' : '🔇'; b.setAttribute('aria-label', sound ? 'Sound on' : 'Sound off'); });
+  document.querySelector('[data-t="title"]').textContent = t().title;
+  document.querySelector('[data-t="rules"]').innerHTML = t().rules;
+  $('cats').innerHTML = Object.keys(CATS).map(k => {
+    const best = store.get('best-' + k, 0);
+    return '<button type="button" class="cat' + (k === 'mix' ? ' mix' : '') + '" data-cat="' + k + '"><span class="i">' + CATS[k].icon + '</span><b>' + CATS[k][lang] + '</b><small>' +
+      (best ? '🏆 ' + t().best + ' ' + best : pool(k).length + ' ' + t().questions) + '</small></button>';
+  }).join('');
+}
+
+function start(cat){
+  game = { cat, ids: pick(cat), n: 0, total: ROUND, score: 0, lives: LIVES, correct: 0, streak: 0, missed: [], fifty: true, skip: true, locked: false, left: SECONDS, order: [], next: 0, last: 0, frame: 0 };
+  $('skip').textContent = t().skip;
+  $('quit').setAttribute('aria-label', t().quit);
+  show('play');
+  ask();
+}
+
+function hud(){
+  $('count').textContent = (game.n + 1) + ' / ' + game.total;
+  $('lives').textContent = '❤️'.repeat(game.lives) + '🖤'.repeat(LIVES - game.lives);
+  $('score').textContent = game.score;
+  $('fifty').disabled = !game.fifty || game.locked;
+  $('skip').disabled = !game.skip || game.locked;
+}
+
+function ask(){
+  const id = game.ids[game.n], q = view(id);
+  markSeen(id);
+  game.locked = false;
+  game.left = SECONDS;
+  game.order = shuffle([0, 1, 2, 3]);
+  $('question').textContent = q.text;
+  $('message').textContent = '';
+  $('options').replaceChildren(...game.order.map((source, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'opt'; b.dataset.source = source;
+    const tag = document.createElement('i'), label = document.createElement('span');
+    tag.textContent = 'ABCD'[i]; label.textContent = q.options[source];
+    b.append(tag, label);
+    b.addEventListener('click', () => answer(source));
+    return b;
+  }));
+  hud();
+  tickTimer(true);
+}
+
+function paintTime(){
+  const share = Math.max(0, game.left / SECONDS);
+  $('timeBar').style.width = (share * 100) + '%';
+  $('timeBar').style.background = share > .5 ? '#34d399' : share > .25 ? '#fbbf24' : '#f87171';
+  $('seconds').textContent = '⏱ ' + Math.ceil(Math.max(0, game.left));
+}
+function tickTimer(restart){
+  cancelAnimationFrame(game.frame);
+  if(restart) game.last = performance.now();
+  paintTime();
+  const current = game;
+  const step = now => {
+    if(game !== current || current.locked) return;
+    // A long gap means the page was hidden; that time is not counted.
+    current.left -= Math.min(.25, Math.max(0, (now - current.last) / 1000));
+    current.last = now;
+    paintTime();
+    if(current.left <= 0) answer(-1);
+    else current.frame = requestAnimationFrame(step);
+  };
+  current.frame = requestAnimationFrame(step);
+}
+
+function answer(source){
+  if(!game || game.locked) return;
+  game.locked = true;
+  cancelAnimationFrame(game.frame);
+  const good = source === 0;
+  document.querySelectorAll('.opt').forEach(b => {
+    b.disabled = true;
+    if(b.dataset.source === '0'){ b.classList.add('right'); b.classList.remove('gone'); }
+    else if(+b.dataset.source === source) b.classList.add('wrong');
+  });
+  if(good){
+    game.correct++; game.streak++;
+    const bonus = game.streak >= 3 ? 5 : 0;
+    const points = 10 + Math.ceil(Math.max(0, game.left) / 2) + bonus;
+    game.score += points;
+    $('message').textContent = t().right + ' +' + points + (bonus ? '  ' + t().streak + ' ' + game.streak : '');
+    beep([660, 880]);
+  }else{
+    game.streak = 0; game.lives--;
+    game.missed.push(game.ids[game.n]);
+    $('message').textContent = source < 0 ? t().timeup : t().wrong;
+    beep([220, 160]);
+  }
+  hud();
+  const current = game;
+  game.next = setTimeout(() => {
+    if(game !== current) return;
+    game.n++;
+    if(game.lives <= 0 || game.n >= game.total) finish();
+    else ask();
+  }, good ? 1100 : 2200);
+}
+
+function finish(){
+  cancelAnimationFrame(game.frame);
+  const best = store.get('best-' + game.cat, 0), record = game.score > best;
+  if(record) store.set('best-' + game.cat, game.score);
+  game.over = true;
+  game.record = record;
+  renderEnd();
+  show('end');
+  beep(game.lives > 0 ? [523, 659, 784, 1047] : [392, 330, 262]);
+}
+
+function renderEnd(){
+  const asked = Math.min(game.n, game.total);
+  $('endTitle').textContent = game.lives > 0 ? t().done : t().over;
+  $('score-big').textContent = game.score;
+  $('endSummary').textContent = t().summary(game.correct, asked) + (game.record ? ' · ' + t().newBest : '');
+  $('again').textContent = t().again;
+  $('back').textContent = t().back;
+  $('review').replaceChildren(...game.missed.map(id => {
+    const q = view(id), box = document.createElement('div'), head = document.createElement('b'), ans = document.createElement('span');
+    box.className = 'review';
+    head.textContent = q.text; ans.textContent = t().answer + q.options[0];
+    box.append(head, ans);
+    return box;
+  }));
+}
+
+function home(){
+  if(game){ cancelAnimationFrame(game.frame); clearTimeout(game.next); }
+  game = null;
+  renderHome();
+  show('home');
+}
+
+document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => { lang = b.dataset.lang; store.set('lang', lang); renderHome(); }));
+document.querySelectorAll('[data-sound]').forEach(b => b.addEventListener('click', () => { sound = !sound; store.set('sound', sound); renderHome(); beep([660]); }));
+$('cats').addEventListener('click', e => { const b = e.target.closest('[data-cat]'); if(b) start(b.dataset.cat); });
+$('quit').addEventListener('click', home);
+$('back').addEventListener('click', home);
+$('again').addEventListener('click', () => start(game.cat));
+$('fifty').addEventListener('click', () => {
+  if(!game || game.locked || !game.fifty) return;
+  game.fifty = false;
+  shuffle([...document.querySelectorAll('.opt')].filter(b => b.dataset.source !== '0')).slice(0, 2).forEach(b => { b.classList.add('gone'); b.disabled = true; });
+  hud();
+});
+$('skip').addEventListener('click', () => {
+  if(!game || game.locked || !game.skip) return;
+  game.skip = false;
+  game.ids.splice(game.n, 1);
+  ask();
+});
+addEventListener('keydown', e => {
+  if(!game || game.over || game.locked) return;
+  const i = 'abcd'.indexOf(e.key.toLowerCase()), j = '1234'.indexOf(e.key);
+  const b = document.querySelectorAll('.opt')[i >= 0 ? i : j];
+  if(b && !b.disabled) b.click();
+});
+
+renderHome();
+</script>
+</body>
+</html>
