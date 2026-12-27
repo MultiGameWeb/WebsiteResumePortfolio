@@ -12,12 +12,16 @@
 // - Each site gets a secret edit key on first publish. Only its SHA-256 hash is stored. Updating
 //   a site needs the key.
 // - New sites are rate-limited per IP. HOSTING_DISABLED="true" switches publishing off.
-//   HOSTING_REQUIRE_PAYMENT="true" is reserved for when real payment is added: publishing is then
-//   refused until payment verification is wired in.
+// - Once online payment is on (Razorpay keys set, see site-pay.js), a new site needs a paid order
+//   that no other site has used. Updating a site with its edit key stays free. Publishing again
+//   with an order that already has a site updates that site and gives a new edit key (for a payer
+//   whose first reply was lost).
+//   HOSTING_REQUIRE_PAYMENT="true" refuses new sites without a paid order even when payment is off.
 //
 // Storage: D1 (binding DB, sitecraft-db). Tables are created on first use; no manual migration.
 
 import { allowedOrigins } from "./botcraft-builder.js";
+import { claimSiteOrder, paidSiteOrder, sitePaymentsReady } from "./site-pay.js";
 
 const DEFAULT_SOURCE_BASE = "https://raw.githubusercontent.com/MultiGameWeb/WebsiteResumePortfolio/main/";
 const TEMPLATE_ID = /^[a-z0-9][a-z0-9-]{1,40}$/;
@@ -316,9 +320,10 @@ export function siteUrls(env, requestUrl, slug) {
   return { url: domain ? "https://" + slug + "." + domain + "/" : pathUrl, pathUrl };
 }
 
+const paymentRequired = origin => reply({ ok: false, error: "PAYMENT_REQUIRED", message: "Please complete payment before publishing." }, 402, origin);
+
 async function handlePublish(request, env, url, origin) {
   if (String(env.HOSTING_DISABLED || "") === "true") return reply({ ok: false, error: "Publishing is switched off right now. Please try again later." }, 503, origin);
-  if (String(env.HOSTING_REQUIRE_PAYMENT || "") === "true") return reply({ ok: false, error: "PAYMENT_REQUIRED", message: "Please complete payment before publishing." }, 402, origin);
   if (!env.DB) return reply({ ok: false, error: "Hosting storage is not configured." }, 503, origin);
 
   const length = Number(request.headers.get("Content-Length") || 0);
@@ -385,6 +390,10 @@ async function handlePublish(request, env, url, origin) {
   let slug;
   let createdKey = null;
   let hostingRow = null;
+  const needsPayment = sitePaymentsReady(env) || String(env.HOSTING_REQUIRE_PAYMENT || "") === "true";
+  const orderId = String(body.orderId || "");
+  let order = null;
+  let rekey = false;
 
   if (editKey) {
     // Update an existing site.
@@ -397,11 +406,23 @@ async function handlePublish(request, env, url, origin) {
     if (!(await bumpCounter(db, ip, "update", DAILY_UPDATES))) return reply({ ok: false, error: "Too many updates today. Please try again tomorrow." }, 429, origin);
     slug = site.slug;
   } else {
+    if (needsPayment) {
+      order = await paidSiteOrder(env, orderId);
+      if (!order) return paymentRequired(origin);
+    }
     const limit = Number(env.HOSTING_DAILY_LIMIT || DEFAULT_DAILY_NEW_SITES) || DEFAULT_DAILY_NEW_SITES;
     if (!(await bumpCounter(db, ip, "create", limit))) return reply({ ok: false, error: "Too many new websites from this connection today. Please try again tomorrow." }, 429, origin);
-    const base = requestedSlug ? slugify(requestedSlug) : slugify(businessName || templateId);
-    slug = await pickFreeSlug(db, base);
     createdKey = newEditKey();
+    if (order?.slug) {
+      const site = await db.prepare("SELECT slug, status, created_at, expires_at FROM hosted_sites WHERE slug = ?").bind(order.slug).first();
+      if (!site || site.status === "blocked" || hostingTerm(site).state === "ended") return paymentRequired(origin);
+      hostingRow = site;
+      slug = site.slug;
+      rekey = true;
+    } else {
+      const base = requestedSlug ? slugify(requestedSlug) : slugify(businessName || templateId);
+      slug = await pickFreeSlug(db, base);
+    }
   }
 
   // Now that the address is known, add the share preview (og:url, og:image) to the home page.
@@ -409,12 +430,14 @@ async function handlePublish(request, env, url, origin) {
   total = files.reduce((n, f) => n + f.bytes.length, 0);
 
   const statements = [];
-  if (createdKey) {
+  if (createdKey && !rekey) {
+    if (needsPayment) statements.push(claimSiteOrder(env, orderId, slug));
     statements.push(db.prepare(
       "INSERT INTO hosted_sites (slug, template_id, business_name, edit_key_hash, status, size_bytes, created_ip, created_at, updated_at, expires_at) VALUES (?, ?, ?, ?, 'live', ?, ?, ?, ?, ?)"
     ).bind(slug, templateId, businessName, await sha256(createdKey), total, ip, now, now, new Date(Date.parse(now) + HOSTING_DAYS * DAY_MS).toISOString()));
     hostingRow = { created_at: now, expires_at: new Date(Date.parse(now) + HOSTING_DAYS * DAY_MS).toISOString() };
   } else {
+    if (rekey) statements.push(db.prepare("UPDATE hosted_sites SET edit_key_hash = ? WHERE slug = ?").bind(await sha256(createdKey), slug));
     statements.push(db.prepare("UPDATE hosted_sites SET template_id = ?, business_name = ?, size_bytes = ?, updated_at = ? WHERE slug = ?")
       .bind(templateId, businessName, total, now, slug));
   }

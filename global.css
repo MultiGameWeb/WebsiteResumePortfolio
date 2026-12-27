@@ -533,3 +533,4 @@ body.sc-focus-page{min-height:100vh}html:has(body.sc-focus-page){background:var(
 .demo-note{color:#5c6058}
 .success-card .muted{color:#5c6058}
 .feature-card.locked{cursor:default}.feature-card.locked:hover{transform:none;box-shadow:inset 0 0 0 1px #20231f}
+.demo-note.error{background:#fdeee9;color:#8c2d1c}.checkout-pay .btn.ghost{margin-top:8px}

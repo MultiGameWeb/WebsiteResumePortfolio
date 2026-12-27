@@ -76,7 +76,9 @@
   else input.value = slugify(state.data && state.data.brand && state.data.brand.businessName) || '';
   preview();
 
-  if (!state.paid) {
+  const receipt = () => SiteCraftReceipt.get(templateId) || {};
+  const mayPublish = () => Boolean(receipt().paid || (readSaved() && readSaved().editKey));
+  if (!mayPublish()) {
     btn.disabled = true;
     setStatus('Please complete checkout first. Then you can publish your website here.', 'error');
   }
@@ -99,11 +101,14 @@
           data: fresh.data || {},
           selected: fresh.selectedFeatures || null,
           slug,
-          editKey: current && current.editKey ? current.editKey : undefined
+          editKey: current && current.editKey ? current.editKey : undefined,
+          orderId: receipt().orderId
         })
       });
       const out = await res.json().catch(() => ({}));
       if (out.error === 'HOSTING_ENDED' && out.hosting) { const c = readSaved(); if (c) { c.hosting = out.hosting; writeSaved(c); } showTerm(out.hosting); }
+      // This payment cannot start another website: forget it, so checkout offers to pay again.
+      if (out.error === 'PAYMENT_REQUIRED') SiteCraftReceipt.clear(templateId);
       if (!res.ok || !out.ok) throw new Error(out.message || out.error || ('Publishing failed (' + res.status + ').'));
       const next = { slug: out.slug, url: out.url, editKey: out.editKey || (current && current.editKey) || '', publishedAt: new Date().toISOString(), hosting: out.hosting || (current && current.hosting) };
       writeSaved(next);
@@ -115,7 +120,7 @@
       setStatus(e.message === 'Failed to fetch' ? 'Could not reach the SiteCraft server. Please check your internet and try again.' : e.message, 'error');
       btn.textContent = label;
     } finally {
-      btn.disabled = !Store.read().paid;
+      btn.disabled = !mayPublish();
     }
   }
 
@@ -169,6 +174,10 @@
     Store.update({ hostedSlug: null, hostedUrl: null });
     resetCard();
     setStatus('');
+    // One payment is one website, so a new one needs a new payment.
+    SiteCraftReceipt.clear(templateId);
+    btn.disabled = true;
+    setStatus('A new website needs a new payment. Please complete checkout first.', 'error');
   });
   input.addEventListener('input', () => { const c = input.selectionStart; input.value = input.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'); try { input.setSelectionRange(c, c); } catch {} preview(); });
   q('#hostCopy').addEventListener('click', async () => {

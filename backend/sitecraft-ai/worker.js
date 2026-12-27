@@ -9,6 +9,7 @@ import { handleResumeAiRoute } from "./resume-ai.js";
 import { handleHostingRoute } from "./hosting.js";
 import { handleCallbackRoute } from "./callbacks.js";
 import { handleVoiceStudioRoute } from "./voice-studio.js";
+import { handleSitePayRoute } from "./site-pay.js";
 const MODEL = "gemini-3.8-flash";
 const JSON_HEADERS = { "Content-Type": "application/json; charset=utf-8" };
 const corsHeaders = {
@@ -133,6 +134,8 @@ export default {
     // Hosted customer websites (/s/<slug>/) and the publish API check the origin themselves.
     const hostingResponse = await handleHostingRoute(request, env, url);
     if (hostingResponse) return hostingResponse;
+    const sitePayResponse = await handleSitePayRoute(request, env, url);
+    if (sitePayResponse) return sitePayResponse;
     const callbackResponse = await handleCallbackRoute(request, env, url);
     if (callbackResponse) return callbackResponse;
 
