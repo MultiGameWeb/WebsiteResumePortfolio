@@ -18,6 +18,8 @@
   const planBox = $('#aiPlan');
   const messages = [];
   let busy = false;
+  let jobCount = 0;
+  let loadedJob = null; // the plan whose pictures are in the editor
 
   function bubble(role, text, files = []) {
     const node = document.createElement('div');
@@ -88,7 +90,7 @@
     const thumbs = element('div', 'vm-ai-thumbs');
     const note = element('p', 'vm-ai-meta');
     const credit = element('p', 'vm-ai-credit');
-    const job = { plan, original: plan, slots: [], thumbs, note, credit };
+    const job = { id: ++jobCount, plan, original: plan, slots: [], thumbs, note, credit };
     ai.addEventListener('click', () => fill(job, 'ai'));
     picker.addEventListener('change', () => useOwnPhotos(job, picker));
     planBox.replaceChildren(
@@ -221,13 +223,45 @@
       job.slots[index] = mode === 'ai' ? await aiPicture(job, job.plan.scenes[index]) : await stockPicture(job, job.plan.scenes[index]);
       renderThumbs(job);
       await frameSlots(job, index);
-      await play(job);
+      if (loadedJob !== job) {
+        await play(job);
+      } else {
+        // Only this picture changes: the text edited below stays.
+        const slot = job.slots[index];
+        const changed = await window.SiteCraftVideoMaker.replacePicture(`${job.id}:${index}`, slot.blob, slot.look);
+        job.note.textContent = changed ? `Picture ${index + 1} changed ✓ Your text is kept.` : 'You removed that photo from the video, so nothing changed.';
+      }
     } catch (error) {
       job.note.textContent = error.message;
     } finally {
       busy = false;
     }
   }
+
+  // A fresh AI picture for one photo in the editor, with the customer's change
+  // put first so it is never cut off.
+  window.SiteCraftVideoAI = {
+    async newPicture(scene, change, format) {
+      const wanted = String(change || '').trim();
+      const prompt = wanted ? `${wanted}. ${scene.imagePrompt}` : scene.imagePrompt;
+      const data = await post('/api/aivideo/image', { prompt, format });
+      const blob = toBlob(data.image);
+      let look;
+      try {
+        const framing = await post('/api/aivideo/analyze', { photos: [await shrinkImage(blob, 512)] });
+        look = framing.looks?.[0] || undefined;
+      } catch {
+        // Framing is a bonus; the picture works without it.
+      }
+      // Keep the chat thumbnails showing what is in the video.
+      const [id, index] = String(scene.key || '').split(':').map(Number);
+      if (loadedJob?.id === id && loadedJob.slots[index]) {
+        loadedJob.slots[index] = { blob, source: 'ai', look };
+        renderThumbs(loadedJob);
+      }
+      return { blob, look };
+    },
+  };
 
   // Sends the scenes that have a picture to the editor and plays the preview.
   async function play(job) {
@@ -237,11 +271,12 @@
       return;
     }
     try {
-      await window.SiteCraftVideoMaker.loadPlan({ ...job.plan, scenes: ready.map(([scene, slot]) => ({ ...scene, look: slot.look })) }, ready.map(([, slot]) => slot.blob));
+      await window.SiteCraftVideoMaker.loadPlan({ ...job.plan, scenes: ready.map(([scene, slot]) => ({ ...scene, look: slot.look, key: `${job.id}:${job.plan.scenes.indexOf(scene)}` })) }, ready.map(([, slot]) => slot.blob));
     } catch (error) {
       job.note.textContent = error.message;
       return;
     }
+    loadedJob = job;
     showEditor();
     showVersions(job, ready).catch(() => {});
     const missing = job.plan.scenes.length - ready.length;
@@ -296,7 +331,7 @@
         if (busy) return;
         for (const node of row.children) node.classList.toggle('on', node === card);
         try {
-          await VM.loadPlan({ ...plan, design: version.design || { layout: version.layout }, scenes: ready.map(([scene, slot]) => ({ ...scene, look: slot.look })) }, ready.map(([, slot]) => slot.blob));
+          VM.setLook(version.layout, version.design || { layout: version.layout });
           job.note.textContent = `Version ${i + 1} (${VM.templateName(version.layout)}) is in the editor ✓ Tap “Make my video” for an MP4 you can share on WhatsApp, or download the HTML video.`;
         } catch (error) {
           job.note.textContent = error.message;
