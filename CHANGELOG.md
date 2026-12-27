@@ -316,3 +316,6 @@ The old "Rs 1,999, 10,000 replies included" and "Rs 599 per 10,000 replies" are 
 
 ## Text to Voice: test with your own Gemini key
 - Open `voice-studio.html#mykey`, paste a Gemini API key and Save. Voices are then made with that key and no words are used. The key is kept in that browser only and sent with each request; the server does not store or log it.
+
+## Text to Voice: a voice for each character
+- Start lines with a name (`Ramesh:`, `Suresh:`, `Parrot:`) and each name gets its own voice: adult, child, teen, young, senior or an animal, with four female and four male voices. Names are not read out. Long dialogues are made in parts of up to 10 lines and can be merged.

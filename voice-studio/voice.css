@@ -115,3 +115,11 @@ textarea:focus,select:focus,input:focus{outline:2px solid rgba(245,158,11,.7);ou
 .vs-intensity .vs-seg{grid-template-columns:repeat(3,minmax(0,1fr))}
 .vs-characters .vs-seg{grid-template-columns:repeat(3,minmax(0,1fr))}
 .vs-characters .vs-seg span{padding-left:4px;padding-right:4px;font-size:13px;white-space:nowrap}
+
+.vs-cast{margin-top:12px;padding:12px;border:1px solid var(--vs-line);border-radius:14px;background:var(--vs-panel2)}
+.vs-cast-on{display:flex;align-items:center;gap:8px;font-weight:800;font-size:14px}
+.vs-cast input[type=checkbox]{width:18px;height:18px;padding:0;flex:none}
+.vs-cast-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;margin-top:8px}
+.vs-cast-row strong{overflow-wrap:anywhere}
+.vs-cast-row select{padding:8px;font-size:14px;min-width:0}
+@media(max-width:520px){.vs-cast-row{grid-template-columns:1fr 1fr}.vs-cast-row strong{grid-column:1/-1}}
