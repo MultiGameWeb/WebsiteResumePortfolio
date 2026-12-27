@@ -11,7 +11,7 @@ if(focusPages.has(leaf)){document.body.classList.add("sc-focus-page");return;}
 const workspacePages=new Set(["portfolio-creator.html","resume-builder.html","presentation-maker.html"]);
 if(workspacePages.has(leaf))document.body.classList.add("sc-workspace-page");
 const menuItems=[
- ["AI Chatbots","ai-chatbots.html","chatbots"],
+ ["AI Chatbots · Soon","ai-chatbots.html","chatbots"],
  ["Websites","templates.html","templates"],
  ["Portfolio","portfolio-creator.html","portfolio"],
  ["Resume","resume-builder.html","resume"],
