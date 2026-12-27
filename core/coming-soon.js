@@ -12,5 +12,6 @@
   } catch {}
   if (testing) return;
   document.documentElement.style.display = 'none';
-  location.replace(new URL('../ai-chatbots.html', document.currentScript.src));
+  const page = document.currentScript.dataset.to || 'ai-chatbots.html';
+  location.replace(new URL('../' + page, document.currentScript.src));
 })();
