@@ -1325,6 +1325,94 @@ if(au)setInterval(()=>{if(on&&sn.dataset.on&&Math.abs(au.currentTime-t%au.durati
     return { bitmap, url: URL.createObjectURL(file) };
   }
 
+  // Puts another picture in one photo's place; its captions stay as they are.
+  async function swapPicture(photo, blob, look) {
+    const next = await loadPhoto(blob);
+    // Frames are drawn from the photos while recording, so wait for it to end.
+    while (state.recording) await new Promise((resolve) => setTimeout(resolve, 500));
+    if (look) next.bitmap.__look = look;
+    photo.bitmap = next.bitmap;
+    photo.url = next.url;
+    if (!state.photos.includes(photo)) return;
+    stopPlayback();
+    paintPicture(photo);
+    showPoster();
+  }
+
+  // Updates one row in place, so typing in another row is not interrupted.
+  function paintPicture(photo) {
+    const ui = photo.ui;
+    if (!ui) return;
+    ui.img.src = photo.url;
+    ui.note.textContent = photo.note || '';
+    ui.note.hidden = !photo.note;
+    if (ui.redo) {
+      ui.redo.disabled = !!photo.busy;
+      ui.redo.textContent = photo.busy ? 'Creating…' : '✨ New AI picture';
+    }
+  }
+
+  async function newAiPicture(photo) {
+    if (photo.busy || busyRecording()) return;
+    photo.busy = true;
+    photo.note = '';
+    paintPicture(photo);
+    try {
+      const picture = await window.SiteCraftVideoAI.newPicture(photo.scene, photo.change, state.format);
+      await swapPicture(photo, picture.blob, picture.look);
+      photo.note = 'New picture added ✓';
+    } catch (error) {
+      photo.note = error.message;
+    }
+    photo.busy = false;
+    paintPicture(photo);
+  }
+
+  function pictureActions(photo, index) {
+    const actions = document.createElement('div');
+    actions.className = 'vm-photo-actions';
+    let redo = null;
+    if (photo.scene?.imagePrompt && window.SiteCraftVideoAI) {
+      const change = document.createElement('input');
+      change.placeholder = 'What to change? e.g. add flowers';
+      change.maxLength = 150;
+      change.value = photo.change || '';
+      change.setAttribute('aria-label', `What to change in photo ${index + 1}`);
+      change.addEventListener('input', () => { photo.change = change.value; });
+      redo = document.createElement('button');
+      redo.type = 'button';
+      redo.className = 'vm-small';
+      redo.addEventListener('click', () => newAiPicture(photo));
+      actions.append(change, redo);
+    }
+    const own = document.createElement('label');
+    own.className = 'vm-small';
+    own.textContent = '🖼️ Use my photo';
+    const picker = document.createElement('input');
+    picker.type = 'file';
+    picker.accept = 'image/*';
+    picker.hidden = true;
+    picker.setAttribute('aria-label', `Replace photo ${index + 1} with my photo`);
+    picker.addEventListener('change', async () => {
+      const file = picker.files?.[0];
+      picker.value = '';
+      if (!file || busyRecording()) return;
+      try {
+        await swapPicture(photo, file);
+        photo.note = '';
+      } catch {
+        photo.note = 'That photo could not be read. Please try another one.';
+      }
+      paintPicture(photo);
+    });
+    own.append(picker);
+    const note = document.createElement('p');
+    note.className = 'vm-photo-note';
+    note.setAttribute('role', 'status');
+    actions.append(own, note);
+    return { actions, redo, note };
+  }
+
   function renderPhotos() {
     const list = $('#photoList');
     list.replaceChildren(...state.photos.map((photo, index) => {
@@ -1372,9 +1460,13 @@ if(au)setInterval(()=>{if(on&&sn.dataset.on&&Math.abs(au.currentTime-t%au.durati
       };
       tools.append(
         tool('↑', 'Move up', () => { if (busyRecording()) return; [state.photos[index - 1], state.photos[index]] = [state.photos[index], state.photos[index - 1]]; renderPhotos(); }, index === 0),
+        tool('↓', 'Move down', () => { if (busyRecording()) return; [state.photos[index], state.photos[index + 1]] = [state.photos[index + 1], state.photos[index]]; renderPhotos(); }, index === state.photos.length - 1),
         tool('✕', 'Remove', () => { if (busyRecording()) return; state.photos.splice(index, 1); renderPhotos(); }, false),
       );
-      row.append(img, fields, tools);
+      const { actions, redo, note } = pictureActions(photo, index);
+      photo.ui = { img, redo, note };
+      paintPicture(photo);
+      row.append(img, fields, tools, actions);
       return row;
     }));
     showPoster();
@@ -1582,6 +1674,27 @@ if(au)setInterval(()=>{if(on&&sn.dataset.on&&Math.abs(au.currentTime-t%au.durati
         photos: Array.from({ length: slots }, (_, i) => { const scene = plan.scenes[i % n] || {}; return { img: bitmaps[i % n], label: scene.eyebrow || '', head: i < n ? scene.headline || '' : '', line: scene.line || '' }; }),
       };
     },
+    // Another of the AI's versions: a new design over the text and photos
+    // already in the editor.
+    setLook(layout, design) {
+      if (state.recording) throw new Error('Please wait — your video is being made. Try again when it is done.');
+      stopPlayback();
+      state.template = TEMPLATES.find((t) => t.spot === layout) || state.template;
+      state.design = design ? { ...design, layout } : randomLook(layout);
+      markTemplate();
+      renderPhotos();
+      $('.vm-stage').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      preview();
+    },
+    // A scene's picture was changed from the chat. False when the customer
+    // has removed that photo from the editor.
+    async replacePicture(key, blob, look) {
+      const photo = state.photos.find((item) => item.scene?.key === key);
+      if (!photo) return false;
+      photo.note = '';
+      await swapPicture(photo, blob, look);
+      return true;
+    },
     templateName: (layout) => (TEMPLATES.find((t) => t.spot === layout)?.name || layout).replace(/^AI style · /, '').split(' · ')[0].replace(/\s*\(.*\)$/, ''),
     async loadPlan(plan, images) {
       if (state.recording) throw new Error('Please wait — your video is being made. Try again when it is done.');
@@ -1612,7 +1725,7 @@ if(au)setInterval(()=>{if(on&&sn.dataset.on&&Math.abs(au.currentTime-t%au.durati
         const scene = plan.scenes[index] || {};
         const photo = await loadPhoto(blob);
         if (scene.look) photo.bitmap.__look = scene.look;
-        state.photos.push({ ...photo, caption: scene.headline || '', price: scene.line || '', label: scene.eyebrow || '' });
+        state.photos.push({ ...photo, caption: scene.headline || '', price: scene.line || '', label: scene.eyebrow || '', scene: scene.imagePrompt ? { key: scene.key, imagePrompt: scene.imagePrompt } : null });
       }
       if (!state.design) state.design = randomLook(layout);
       await fontsReady();
