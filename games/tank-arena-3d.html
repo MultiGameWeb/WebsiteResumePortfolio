@@ -57,6 +57,13 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 #knob{position:absolute;left:40px;top:40px;width:52px;height:52px;border-radius:50%;background:#ffffffc8;box-shadow:0 3px 12px #0008}
 #fireBtn{position:fixed;right:18px;bottom:22px;width:clamp(78px,22vw,104px);height:clamp(78px,22vw,104px);border-radius:50%;border:3px solid #ffffff55;background:#e11d48b0;font-size:16px;font-weight:900;touch-action:none;z-index:5}
 #fireBtn.on{background:#fb7185}
+#powers{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:10px;z-index:4}
+.power{pointer-events:auto;position:relative;width:54px;height:54px;border-radius:50%;border:2px solid #ffffff70;background:#0b0f1dcc;color:#fff;font-size:22px;line-height:1;touch-action:none}
+.power b{position:absolute;right:-4px;top:-5px;min-width:21px;height:21px;border-radius:11px;background:#e11d48;font-size:12px;line-height:21px}
+.power small{display:block;font-size:9px;font-weight:900;opacity:.7}
+.power.empty{opacity:.4}.power.live{background:#ca8a04;border-color:#fde047}
+body.touch #powers{left:auto;right:10px;bottom:140px;transform:none}
+body.touch .power small{display:none}
 /* Locks the drive on, as in battle royale games. */
 #runLock{position:fixed;left:62px;bottom:190px;width:52px;height:52px;border-radius:50%;border:2px solid #ffffff70;background:#0b0f1d99;color:#fff;font-size:18px;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;z-index:4;touch-action:none}
 #runLock small{font-size:8px;font-weight:900;letter-spacing:.5px}
@@ -88,6 +95,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
  #fireBtn{width:86px;height:86px;right:14px;bottom:14px}#hpBox{width:170px}
  #tools{flex-direction:row;top:70px}#stickHint{bottom:224px}
  #runLock{bottom:168px;width:46px;height:46px}
+ body.touch #powers{right:112px;bottom:18px;gap:8px}.power{width:46px;height:46px;font-size:19px}
  #zoomBar{right:92px;top:78px;bottom:108px;height:auto;padding:3px 0;gap:0}#zoomBar b{font-size:14px}#zoomTrack{margin:9px 0}
 }
 </style>
@@ -106,6 +114,11 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
     <button class="tool" id="viewBtn" type="button" title="Change view (C)" aria-label="Change view">🎥</button>
     <button class="tool" id="pauseBtn" type="button" title="Pause (P)" aria-label="Pause">⏸</button>
     <button class="tool" id="muteBtn" type="button" title="Sound (M)" aria-label="Sound">🔊</button>
+  </div>
+  <div id="powers">
+    <button type="button" class="power" id="bombBtn" aria-label="Big bomb (B)">💣<b></b><small>B</small></button>
+    <button type="button" class="power" id="turboBtn" aria-label="Super speed (F)">⚡<b></b><small>F</small></button>
+    <button type="button" class="power" id="guardBtn" aria-label="Shield (G)">🛡️<b></b><small>G</small></button>
   </div>
   <div id="zoomBar" role="slider" tabindex="0" aria-label="Zoom" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100">
     <b aria-hidden="true">+</b><div id="zoomTrack"><i id="zoomFill"></i><i id="zoomKnob"></i></div><b aria-hidden="true">−</b>
@@ -127,14 +140,14 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
     <div class="lbl">DIFFICULTY</div><div class="row" id="diffRow"></div>
     <div class="lbl">VIEW</div><div class="row" id="viewRow"></div>
     <button class="go" id="startBtn" type="button">💥 START BATTLE</button>
-    <p class="help">3D view: ↑/W forward · ↓/S back · ←→/AD turn. Top view: the keys move the tank that way. Mouse aims · click or Space fires · right-drag or Q/E looks around · + − or the wheel zooms · C changes view (3D, soldier, top) · N full map (or tap the radar) · P pause · M sound<br>Phone: push the round stick on the left to drive. Swipe on the right to aim, then press FIRE (you can also drag your finger while holding FIRE). Red arrows show where attackers are. Slide the side bar up to zoom in, down to zoom out.<br>Auto run: drag the stick far up onto 🔒 (or tap 🔒, or press R) to keep driving. Swipe on the right to drive where you look, or push the stick left and right. Dragging FIRE aims without turning. Pull back or tap 🔒 to stop.</p>
+    <p class="help">3D view: ↑/W forward · ↓/S back · ←→/AD turn. Top view: the keys move the tank that way. Mouse aims · click or Space fires · right-drag or Q/E looks around · + − or the wheel zooms · C changes view (3D, soldier, top) · N full map (or tap the radar) · P pause · M sound<br>Phone: push the round stick on the left to drive. Swipe on the right to aim, then press FIRE (you can also drag your finger while holding FIRE). Red arrows show where attackers are. Slide the side bar up to zoom in, down to zoom out.<br>Auto run: drag the stick far up onto 🔒 (or tap 🔒, or press R) to keep driving. Swipe on the right to drive where you look, or push the stick left and right. Dragging FIRE aims without turning. Pull back or tap 🔒 to stop.<br>Powers: 💣 big bomb (B) · ⚡ super speed (F) · 🛡️ shield (G). Destroy tanks to earn more.<br>Dark, wide rivers are deep: cross them on the bridges. Hills stop shells.</p>
   </div>
 </div>
 
 <div class="overlay" id="mapScreen" hidden>
   <div class="panel">
     <canvas id="bigMap" width="1080" height="1080" aria-label="Map of the whole battlefield"></canvas>
-    <div class="mapKey">▲ You · ▪ Houses · Game paused · Tap to close</div>
+    <div class="mapKey">▲ You · ▪ Houses · 🟫 Bridges · Tap to close</div>
   </div>
 </div>
 
@@ -570,7 +583,7 @@ function hillBase(x,z){
   let h=big*13+mid*mid*3.6+great*22;
   // Level where the battle starts, along the walls and in the valleys of the streams.
   h*=smooth(10,34,Math.hypot(x,z))*smooth(1,22,HALF-Math.max(Math.abs(x),Math.abs(z)));
-  for(const base of STREAMS)h*=smooth(7.5,32,Math.abs(z-streamZ(x,base)));
+  for(const base of STREAMS)h*=smooth(halfOf(base)+4.4,halfOf(base)+29,Math.abs(z-streamZ(x,base)));
   return h*(.55+.45*smooth(2,18,roadGap(x,z)));
 }
 function makeHeights(pads){
@@ -580,9 +593,10 @@ function makeHeights(pads){
   for(let j=0;j<n;j++)for(let i=0;i<n;i++)heights[j*n+i]=hillBase(at(i),at(j));
   // Houses, groves and rocks stand on level patches.
   const size=HALF*2/cells;
-  const streamGap=(x,z)=>Math.min(...STREAMS.map(base=>Math.abs(z-streamZ(x,base))));
+  // Distance from the water's edge.
+  const streamGap=(x,z)=>Math.min(...STREAMS.map(base=>Math.abs(z-streamZ(x,base))-halfOf(base)));
   for(const b of pads){
-    const level=hillBase(b.x,b.z)*smooth(14,26,streamGap(b.x,b.z)),reach=10;
+    const level=hillBase(b.x,b.z)*smooth(11,23,streamGap(b.x,b.z)),reach=10;
     b.y=level;
     for(let j=Math.max(0,Math.floor((b.z-b.hd-reach+HALF)/size));j<=Math.min(cells,Math.ceil((b.z+b.hd+reach+HALF)/size));j++)
       for(let i=Math.max(0,Math.floor((b.x-b.hw-reach+HALF)/size));i<=Math.min(cells,Math.ceil((b.x+b.hw+reach+HALF)/size));i++){
@@ -590,13 +604,15 @@ function makeHeights(pads){
         const k=j*n+i;heights[k]+=(level-heights[k])*(1-smooth(3.2,reach,d));
       }
   }
-  for(let j=0;j<n;j++)for(let i=0;i<n;i++)heights[j*n+i]*=smooth(7.5,11.5,streamGap(at(i),at(j)))*smooth(0,6,HALF-Math.max(Math.abs(at(i)),Math.abs(at(j))));
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++)heights[j*n+i]*=smooth(4.4,8.4,streamGap(at(i),at(j)))*smooth(0,6,HALF-Math.max(Math.abs(at(i)),Math.abs(at(j))));
 }
 function groundY(x,z){
   if(!heights||Math.abs(x)>=HALF||Math.abs(z)>=HALF)return 0;
   const fx=(x+HALF)/(HALF*2)*cells,fz=(z+HALF)/(HALF*2)*cells,i=Math.min(cells-1,fx|0),j=Math.min(cells-1,fz|0),u=fx-i,v=fz-j,n=cells+1;
   const a=heights[j*n+i],b=heights[(j+1)*n+i],c=heights[(j+1)*n+i+1],d=heights[j*n+i+1];
-  return u+v<=1?a+(d-a)*u+(b-a)*v:c+(b-c)*(1-u)+(d-c)*(1-v);
+  const h=u+v<=1?a+(d-a)*u+(b-a)*v:c+(b-c)*(1-u)+(d-c)*(1-v);
+  for(const base of DEEP)if(Math.abs(z-streamZ(x,base))<DEEPHALF+4&&onBridge(x,base))return Math.max(h,.38);
+  return h;
 }
 const UP=new THREE.Vector3(0,1,0),slant=new THREE.Vector3(),spin=new THREE.Quaternion();
 // Tips an object so that it lies flat on the slope under it.
@@ -770,24 +786,54 @@ function buildMountains(def){
   scene.add(new THREE.Mesh(fg,new THREE.MeshBasicMaterial({vertexColors:true,fog:false,side:THREE.DoubleSide})));
 }
 // Shallow streams cross the arena. They run in gaps between the cover tiles, and tanks drive through them.
-const STREAMS=[-228,-36,60,204];
+// Two are wide, deep rivers that can only be crossed on a bridge; two are shallow streams.
+const STREAMS=[-228,-36,60,204],DEEP=[60,-228];
+const DEEPHALF=9,BRIDGEHALF=6,SPAN=120;
+const halfOf=base=>DEEP.includes(base)?DEEPHALF:3.1;
 const streamZ=(x,base)=>base+3*Math.sin(x*.05+base)+1.2*Math.sin(x*.13+2);
-const inStream=(x,z)=>Math.abs(x)<HALF&&STREAMS.some(base=>Math.abs(z-streamZ(x,base))<3.4);
+// Bridges stand where a road meets a deep river, and half way to the next road.
+const bridgeFirst=base=>16*Math.sin(base*.017+1)-16*Math.sin(1);
+const onBridge=(x,base)=>{const first=bridgeFirst(base);return Math.abs(x-first-SPAN*Math.round((x-first)/SPAN))<BRIDGEHALF;};
+// The deep river at this spot, or null. "extra" widens the water.
+function deepAt(x,z,extra){
+  if(Math.abs(x)<HALF)for(const base of DEEP)if(Math.abs(z-streamZ(x,base))<DEEPHALF+(extra||0)&&!onBridge(x,base))return base;
+  return null;
+}
+// Puts something back on the side of the river it is nearer to.
+function toBank(o,base,gap){const mid=streamZ(o.x,base);o.z=mid+(o.z<mid?-1:1)*gap;}
+const nearWater=(x,z)=>Math.abs(x)<HALF&&STREAMS.some(base=>Math.abs(z-streamZ(x,base))<halfOf(base)+.8);
+const inStream=(x,z)=>Math.abs(x)<HALF&&STREAMS.some(base=>Math.abs(z-streamZ(x,base))<halfOf(base)+.3&&!(DEEP.includes(base)&&onBridge(x,base)));
 function buildStream(kit,def,rnd,base){
   const points=[],edge=HALF+15,end=edge/Math.pow(1+Math.pow(Math.abs(base)/edge,8),1/8);
   for(let i=0;i<=360;i++){const x=-end+end*2*i/360;points.push({x,z:streamZ(x,base)});}
   const night=def.night,snow=def.trees==='pine';
-  const bed=new THREE.Mesh(strip(points,7.6,.025,12),lambert(new THREE.Color(def.path).multiplyScalar(.7).getHex()));
-  const water=new THREE.Mesh(strip(points,6.2,.07,12),new THREE.MeshLambertMaterial({map:waterTexture(night?'#17396e':snow?'#6fabd8':'#3a93d2',night?'#8fb4ff':'#eefaff',.5),emissive:night?0x0a1830:0x0c2233}));
+  const deep=DEEP.includes(base),half=halfOf(base);
+  const bed=new THREE.Mesh(strip(points,half*2+(deep?3.4:1.4),.025,12),lambert(new THREE.Color(def.path).multiplyScalar(deep?.45:.7).getHex()));
+  const paint=night?(deep?'#0b1c47':'#17396e'):snow?(deep?'#3f7fb8':'#8cc3e6'):deep?'#155a9e':'#5cb8e0';
+  const water=new THREE.Mesh(strip(points,half*2,.07,deep?20:12),new THREE.MeshLambertMaterial({map:waterTexture(paint,night?'#8fb4ff':'#eefaff',deep?.25:.55),emissive:night?0x0a1830:0x0c2233}));
   [bed,water].forEach(m=>{m.material.side=THREE.DoubleSide;m.receiveShadow=true;scene.add(m);});
   // Stones along both edges.
   const stones=new THREE.Group();
   for(let x=-HALF+2;x<HALF-2;x+=4+rnd()*5)for(const side of [-1,1]){
     if(rnd()<.35)continue;
-    const size=.25+rnd()*.4,sx=x+rnd(),sz=streamZ(sx,base)+side*(3.4+rnd()*.5);
+    const size=.25+rnd()*.4,sx=x+rnd(),sz=streamZ(sx,base)+side*(half+.3+rnd()*.5);
+    if(deep&&onBridge(sx,base))continue;
     mesh(stones,kit.stone,kit.rock,sx,groundY(sx,sz)+size*.3,sz,size,size*.7,size).rotation.y=rnd()*6.3;
   }
   scene.add(bake(stones,false));
+}
+function buildBridges(kit,base){
+  const first=bridgeFirst(base),long=DEEPHALF*2+8;
+  for(let k=Math.ceil((-HALF+10-first)/SPAN);first+k*SPAN<HALF-10;k++){
+    const x=first+k*SPAN,g=new THREE.Group();
+    for(let z=-long/2+.75;z<long/2;z+=1.5)mesh(g,kit.box,kit.wood,0,.22,z,BRIDGEHALF*2+1.2,.32,1.38);
+    [-1,1].forEach(side=>{
+      mesh(g,kit.box,kit.wood,side*(BRIDGEHALF+.9),1.55,0,.35,.3,long);
+      for(let z=-long/2+.5;z<=long/2;z+=3.5)mesh(g,kit.box,kit.rock,side*(BRIDGEHALF+.9),.7,z,.55,1.9,.55);
+      mesh(g,kit.box,kit.rock,0,.12,side*long/2,BRIDGEHALF*2+2.6,.45,1.4);
+    });
+    const built=bake(g,false);built.position.set(x,0,streamZ(x,base));scene.add(built);
+  }
 }
 // Waterfalls run down the mountains and on as streams to the river.
 function buildFalls(kit,def){
@@ -895,7 +941,7 @@ function updatePatches(x,z){
   for(const p of patches){
     p.spots.forEach((o,i)=>{
       const px=o.x+PATCH*Math.round((x-o.x)/PATCH),pz=o.z+PATCH*Math.round((z-o.z)/PATCH);
-      const hidden=Math.abs(px)>=HALF||Math.abs(pz)>=HALF||inStream(px,pz);
+      const hidden=Math.abs(px)>=HALF||Math.abs(pz)>=HALF||nearWater(px,pz);
       tuft.position.set(px,hidden?-9:groundY(px,pz)+o.lift,pz);tuft.rotation.set(0,o.turn,0);tuft.scale.fromArray(o.scale);
       tuft.updateMatrix();p.inst.setMatrixAt(i,tuft.matrix);
     });
@@ -995,6 +1041,7 @@ function buildWorld(){
     const village=VILLAGES.some(([x,z])=>Math.hypot(tx-x,tz-z)<34);
     if((tx===0&&tz===0)||r()>(village?.92:.32))continue;
     const pick=r();
+    if(DEEP.some(base=>Math.abs(tz-streamZ(tx,base))<DEEPHALF+8))continue;
     if(!village&&pick<.25){plan.push({x:tx,z:tz,hw:2,hd:2,crate:true});continue;}
     const w=village||r()<.6?8:4,d=w===8?(r()<.55?8:4):(r()<.45?8:4),kind=village?pick*.62:r();
     // Houses need some width; narrow spots get trees or rocks.
@@ -1018,6 +1065,7 @@ function buildWorld(){
   scatterOutside(kit,def,rnd);
   buildRiver(kit,def);
   STREAMS.forEach(base=>buildStream(kit,def,rnd,base));
+  DEEP.forEach(base=>buildBridges(kit,base));
   buildMountains(def);
   buildFalls(kit,def);
   buildTemple(kit,def);
@@ -1054,12 +1102,23 @@ function rebuildBlocked(){
   for(const b of blocks)
     for(let j=first(b.z-b.hd-2),jj=last(b.z+b.hd+2);j<=jj;j++)
       for(let i=first(b.x-b.hw-2),ii=last(b.x+b.hw+2);i<=ii;i++)blocked[j*GRID+i]=1;
+  // Deep water is closed, apart from the middle of each bridge.
+  for(const base of DEEP)for(let i=0;i<GRID;i++){
+    const x=-HALF+i*CELL+CELL/2,at=bridgeFirst(base);
+    if(Math.abs(x-at-SPAN*Math.round((x-at)/SPAN))<BRIDGEHALF-1)continue;
+    const mid=streamZ(x,base);
+    for(let j=first(mid-DEEPHALF-1.5),jj=last(mid+DEEPHALF+1.5);j<=jj;j++)blocked[j*GRID+i]=1;
+  }
 }
 const cellOf=(x,z)=>clamp(Math.floor((z+HALF)/CELL),0,GRID-1)*GRID+clamp(Math.floor((x+HALF)/CELL),0,GRID-1);
 const queue=new Int16Array(MAXGRID*MAXGRID);
 function buildFlow(){
   flow.fill(-1);
-  const start=cellOf(player.x,player.z);
+  // A player at the water's edge or in it is looked for from the bank beside them.
+  let sz=player.z;
+  const wet=deepAt(player.x,sz,2);
+  if(wet!==null){const mid=streamZ(player.x,wet);sz=mid+(sz<mid?-1:1)*(DEEPHALF+3.5);}
+  const start=cellOf(player.x,sz);
   let head=0,tail=0;
   queue[tail++]=start;flow[start]=0;
   while(head<tail){
@@ -1117,6 +1176,14 @@ function clearShot(x1,z1,x2,z2){
     }
     if(hit)return false;
   }
+  return true;
+}
+
+// True when no hill stands between two points, each taken at the height of a turret.
+function hillClear(x1,z1,h1,x2,z2,h2){
+  const dx=x2-x1,dz=z2-z1,n=Math.ceil(Math.hypot(dx,dz)/3);
+  const from=groundY(x1,z1)+h1,rise=groundY(x2,z2)+h2-from;
+  for(let i=1;i<n;i++){const t=i/n;if(groundY(x1+dx*t,z1+dz*t)>from+rise*t-.3)return false;}
   return true;
 }
 
@@ -1372,11 +1439,11 @@ function updateSound(dt){
     return;
   }
   const speed=Math.min(1,Math.hypot(player.vx||0,player.vz||0)/player.speed);
-  set(loops.engine.source.frequency,44+speed*44);set(loops.engine.g.gain,.07+speed*.07);
+  set(loops.engine.source.frequency,(44+speed*44)*(player.turbo>0?1.55:1));set(loops.engine.g.gain,.07+speed*.07);
   set(loops.rumble.source.frequency,22+speed*21);set(loops.rumble.g.gain,.045+speed*.04);
   set(loops.tracks.g.gain,speed*.1);set(loops.tracks.beat.frequency,6+speed*9);
   // Water is louder the nearer a stream is.
-  let gap=1e9;for(const base of STREAMS)gap=Math.min(gap,Math.abs(player.z-streamZ(player.x,base)));
+  let gap=1e9;for(const base of STREAMS)gap=Math.min(gap,Math.max(0,Math.abs(player.z-streamZ(player.x,base))-halfOf(base)+3));
   set(loops.water.g.gain,.12/(1+gap*gap/220));
   const def=MAPS[settings.map];
   set(loops.wind.g.gain,(def.trees==='pine'?.12:def.flat?.09:.035)*(1+.5*Math.sin(clock*.45)));
@@ -1436,6 +1503,9 @@ window.addEventListener('keydown',e=>{
   if(state==='map'){if(!e.repeat&&['KeyN','KeyP','Escape'].includes(e.code))closeMap();return;}
   if(!e.repeat){
     if(e.code==='KeyN')openMap();
+    if(e.code==='KeyB')usePower('bomb');
+    if(e.code==='KeyF')usePower('turbo');
+    if(e.code==='KeyG')usePower('guard');
     if(e.code==='KeyP'||e.code==='Escape')togglePause();
     if(e.code==='KeyM')toggleMute();
     if(e.code==='KeyC')nextView();
@@ -1461,7 +1531,7 @@ function homeStick(){
 window.addEventListener('resize',homeStick);
 homeStick();
 window.addEventListener('blur',releaseAll);
-function enableTouch(){if(isTouch)return;isTouch=true;if(state==='playing')$('touch').hidden=false;}
+function enableTouch(){if(isTouch)return;isTouch=true;document.body.classList.add('touch');if(state==='playing')$('touch').hidden=false;}
 if(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches)enableTouch();
 window.addEventListener('touchstart',enableTouch,{passive:true});
 const canvas=renderer.domElement;
@@ -1581,11 +1651,12 @@ function aimHit(){
 function showBanner(text,seconds){$('banner').textContent=text;bannerTime=seconds;}
 function newBattle(){
   buildWorld();buildEffects();
-  lookYaw=0;hits=[];aimDir=null;kick=0;combo=0;lastKill=-9;clearPops();
+  lookYaw=0;hits=[];aimDir=null;kick=0;combo=0;lastKill=-9;clearPops();clearPowers();
   $('stickHint').hidden=false;
   enemies=[];shells=[];shellPool=[];drops=[];waiting=[];wave=0;score=0;kills=0;picked={};clock=0;
   best=store.get(bestKey(),0)||0;
-  player={x:0,z:0,radius:2.1,h:Math.PI,aim:Math.PI,hp:100,maxHp:100,speed:14,damage:30,reload:.48,cool:0,shots:1,pierce:0,regen:0,shield:0,rapid:0,lives:3,down:0};
+  player={x:0,z:0,radius:2.1,h:Math.PI,aim:Math.PI,hp:100,maxHp:100,speed:14,damage:30,reload:.48,cool:0,shots:1,pierce:0,regen:0,shield:0,rapid:0,lives:3,down:0,
+    bombs:2,turbos:1,guards:1,turbo:0,stuck:0};
   Object.assign(player,playerTank());
   startWave();
   updateCamera(1,true);
@@ -1647,8 +1718,9 @@ function spawnEnemy(type){
 }
 function placeTank(t){
   const gy=groundY(t.x,t.z);
-  t.mesh.root.position.set(t.x,gy-(t.born>0?t.born*3:0),t.z);
+  t.mesh.root.position.set(t.x,gy-(t.born>0?t.born*3:0)-(t.stuck>0&&t.stuckSide?1.5:0),t.z);
   lean(t.mesh.root,t.x,t.z);
+  if(t.stuck>0&&t.stuckSide)t.mesh.root.rotateZ(.13);
   t.mesh.hull.rotation.y=t.h;
   t.mesh.turret.rotation.y=t.aim;
   // The gun kicks back when it fires.
@@ -1671,6 +1743,7 @@ function fire(t,angle,speed,damage,friendly,pierce){
   // Start inside the tank's own outline so a barrel cannot poke through cover.
   s.x=t.x+Math.sin(angle)*Math.min(len,t.radius);s.z=t.z+Math.cos(angle)*Math.min(len,t.radius);
   s.vx=Math.sin(angle)*speed;s.vz=Math.cos(angle)*speed;
+  s.ox=t.x;s.oz=t.z;s.oh=2.4*scale;
   s.y=1.68*scale;s.life=2.2;s.damage=damage;s.friendly=friendly;s.pierce=pierce;s.hit.clear();
   s.mesh.material=friendly?shellMine:shellTheirs;
   s.mesh.scale.setScalar(friendly?1+(damage-30)/90:scale);
@@ -1685,6 +1758,8 @@ function updateShells(dt){
     s.life-=dt;s.x+=s.vx*dt;s.z+=s.vz*dt;
     s.mesh.position.set(s.x,groundY(s.x,s.z)+s.y,s.z);
     if(s.life<=0||Math.abs(s.x)>HALF||Math.abs(s.z)>HALF){puff(s.x,s.y,s.z,0xbbbbbb,1.6,.3,false);removeShell(i);continue;}
+    // A shell cannot bend over a hill to reach what its gun cannot see.
+    if(!hillClear(s.ox,s.oz,s.oh,s.x,s.z,2.4)){puff(s.x,s.y,s.z,0xc8b48a,2.4,.35,false);removeShell(i);continue;}
     const bi=blocks.findIndex(b=>Math.abs(s.x-b.x)<b.hw+.25&&Math.abs(s.z-b.z)<b.hd+.25);
     if(bi>=0){
       const b=blocks[bi];
@@ -1692,11 +1767,7 @@ function updateShells(dt){
       {const h=heard(s.x,s.z);hiss(h.near*.3,.22,1000,110,'lowpass',h.pan);}
       if(b.crate&&s.friendly){
         b.hp-=s.damage;burst(s.x,s.z,MAPS[settings.map].trees==='pine'?0xffffff:0xd9b24c,3);
-        if(b.hp<=0){
-          explode(b.x,b.z,1.4,MAPS[settings.map].trees==='pine'?0xffffff:0xd9b24c);scene.remove(b.mesh);b.mesh.traverse(o=>{if(o.geometry)o.geometry.dispose();});
-          blocks.splice(bi,1);rebuildBlocked();flowTimer=0;
-          if(Math.random()<.6)addDrop(b.x,b.z);
-        }
+        if(b.hp<=0)breakCrate(bi);
       }
       removeShell(i);continue;
     }
@@ -1748,7 +1819,7 @@ function destroyEnemy(e){
   e.mesh.root.traverse(o=>{if(o.geometry&&!o.geometry.userData.shared)o.geometry.dispose();if(o.material)o.material.dispose();});
   e.bar.back.material.dispose();e.bar.fill.material.dispose();
   explode(e.x,e.z,e.def.scale*1.7,e.def.color);
-  score+=e.def.score;kills++;killFeel(e);
+  score+=e.def.score;kills++;killFeel(e);rewardPowers(e);
   if(score>best){best=score;store.set(bestKey(),best);}
   if(e.type==='boss'){showBanner('BOSS DOWN!',1.6);addDrop(e.x,e.z,'health');addDrop(e.x+3,e.z,'shield');addDrop(e.x-3,e.z,'life');}
   else if(Math.random()<.03)addDrop(e.x,e.z,'life');
@@ -1769,7 +1840,9 @@ function addDrop(x,z,kind){
   const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:softDot,color:DROPS[k].color,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
   glow.scale.set(5,5,1);group.add(core,glow);
   const d={kind:k,x:clamp(x,-HALF+3,HALF-3),z:clamp(z,-HALF+3,HALF-3),radius:1.2,life:k==='life'?34:24,group};
-  pushOut(d);group.position.set(d.x,groundY(d.x,d.z)+1.6,d.z);scene.add(group);drops.push(d);
+  pushOut(d);
+  {const base=deepAt(d.x,d.z,1);if(base!==null)toBank(d,base,DEEPHALF+2.5);}
+  group.position.set(d.x,groundY(d.x,d.z)+1.6,d.z);scene.add(group);drops.push(d);
 }
 function updateDrops(dt){
   for(let i=drops.length-1;i>=0;i--){
@@ -1795,6 +1868,92 @@ function gainLife(){
   if(player.lives<MAXLIVES){player.lives++;showBanner('+1 LIFE ❤',1.2);}
   else{player.hp=player.maxHp;showBanner('FULL ARMOUR',.9);}
 }
+/* ---------- Powers ---------- */
+// Earned by destroying attackers: big bombs, a burst of speed and a shield.
+const POWERS={
+  bomb:{count:'bombs',button:'bombBtn',icon:'💣',max:5,every:3},
+  turbo:{count:'turbos',button:'turboBtn',icon:'⚡',max:3,every:4},
+  guard:{count:'guards',button:'guardBtn',icon:'🛡️',max:2,every:6}
+};
+const BLAST=18,blastRing=new THREE.RingGeometry(.84,1,48),bombPaint=new THREE.MeshBasicMaterial({color:0x14141c});
+let flying=[],rings=[];
+function updatePowers(){
+  for(const kind in POWERS){
+    const info=POWERS[kind],b=$(info.button),n=player?player[info.count]:0;
+    const badge=b.querySelector('b');if(badge.textContent!==String(n))badge.textContent=n;b.classList.toggle('empty',n<=0);
+    b.classList.toggle('live',kind==='turbo'?!!player&&player.turbo>0:kind==='guard'?!!player&&player.shield>0:flying.length>0);
+  }
+}
+function usePower(kind){
+  if(state!=='playing'||!player||player.down>0)return;
+  const p=player,info=POWERS[kind];
+  if(p[info.count]<=0){beep(170,.14,.06);return;}
+  if(kind==='bomb'){if(flying.length)return;throwBomb();}
+  else if(kind==='turbo'){if(p.turbo>0||p.stuck>0)return;p.turbo=6;showBanner('⚡ SUPER SPEED',.9);hiss(.3,.8,300,4200,'bandpass');}
+  else{if(p.shield>0)return;p.shield=6;showBanner('🛡️ SHIELD',.9);tone(440,1320,.35,.09,'sine');}
+  p[info.count]--;updatePowers();
+}
+for(const kind in POWERS)$(POWERS[kind].button).addEventListener('pointerdown',e=>{e.preventDefault();usePower(kind);});
+function rewardPowers(e){
+  for(const kind in POWERS){
+    const info=POWERS[kind];
+    const earned=(kills%info.every===0?1:0)+(kind==='bomb'&&e.type==='boss'?2:0);
+    if(earned&&player[info.count]<info.max){
+      player[info.count]=Math.min(info.max,player[info.count]+earned);
+      popText(player.x,player.z,'+'+earned+' '+info.icon,'kill');
+    }
+  }
+}
+// The bomb is lobbed, so it passes over hills and houses. It lands on the tank in the sight, or a fair way ahead.
+function throwBomb(){
+  const p=player,aim=aimReach(),far=aim.enemy?clamp(aim.far+2,15,60):30,edge=HALF-2;
+  const mesh=new THREE.Mesh(shellGeo,bombPaint);mesh.scale.setScalar(2.8);scene.add(mesh);
+  flying.push({t:0,x0:p.x,z0:p.z,x:clamp(p.x+aim.dx*far,-edge,edge),z:clamp(p.z+aim.dz*far,-edge,edge),mesh});
+  tone(300,90,.3,.15,'sine');hiss(.22,.3,900,200,'lowpass');buzz(40);
+}
+function updateBombs(dt){
+  for(let i=flying.length-1;i>=0;i--){
+    const b=flying[i];b.t+=dt/.9;
+    const t=Math.min(1,b.t),x=b.x0+(b.x-b.x0)*t,z=b.z0+(b.z-b.z0)*t,from=groundY(b.x0,b.z0)+3,to=groundY(b.x,b.z)+.5;
+    b.mesh.position.set(x,from+(to-from)*t+56*t*(1-t),z);
+    if(Math.random()<dt*34)puff(x,b.mesh.position.y-groundY(x,z),z,0xffb040,1.8,.25,true);
+    if(b.t>=1){scene.remove(b.mesh);flying.splice(i,1);blast(b.x,b.z);}
+  }
+  for(let i=rings.length-1;i>=0;i--){
+    const o=rings[i];o.t+=dt/.55;
+    if(o.t>=1){scene.remove(o.mesh);o.mesh.material.dispose();rings.splice(i,1);continue;}
+    o.mesh.scale.setScalar(2+o.t*BLAST);o.mesh.material.opacity=.85*(1-o.t);
+  }
+}
+function blast(x,z){
+  for(let i=0;i<10;i++){
+    const a=i/9*Math.PI*2,r=i<9?BLAST*.55:0,px=x+Math.cos(a)*r,pz=z+Math.sin(a)*r;
+    puff(px,2.5,pz,i%2?0xffb020:0xff5a1f,i<9?9:17,.45+Math.random()*.2,true);
+    puff(px,2,pz,0x444450,8,1+Math.random()*.4,false);
+  }
+  burst(x,z,0x6b5a45,16);
+  const ring=new THREE.Mesh(blastRing,new THREE.MeshBasicMaterial({color:0xfff0b0,transparent:true,side:THREE.DoubleSide,depthWrite:false}));
+  ring.rotation.x=-Math.PI/2;ring.position.set(x,groundY(x,z)+1,z);scene.add(ring);rings.push({mesh:ring,t:0});
+  const h=heard(x,z);boom(.75,1,h.pan);boom(.45,.6,h.pan);shake=1.4;buzz([60,40,130]);
+  for(const e of [...enemies]){
+    const d=Math.hypot(e.x-x,e.z-z);if(d>BLAST+e.radius)continue;
+    const damage=220*(1-.45*Math.min(1,d/BLAST));
+    e.hp-=damage;popText(e.x,e.z,'-'+Math.round(damage),'hit');
+    if(e.hp<=0)destroyEnemy(e);
+  }
+  for(let i=blocks.length-1;i>=0;i--){const b=blocks[i];if(b.crate&&Math.hypot(b.x-x,b.z-z)<BLAST)breakCrate(i);}
+}
+function breakCrate(i){
+  const b=blocks[i],color=MAPS[settings.map].trees==='pine'?0xffffff:0xd9b24c;
+  explode(b.x,b.z,1.4,color);scene.remove(b.mesh);b.mesh.traverse(o=>{if(o.geometry)o.geometry.dispose();});
+  blocks.splice(i,1);rebuildBlocked();flowTimer=0;
+  if(Math.random()<.6)addDrop(b.x,b.z);
+}
+function clearPowers(){
+  if(scene){flying.forEach(b=>scene.remove(b.mesh));rings.forEach(o=>{scene.remove(o.mesh);o.mesh.material.dispose();});}
+  flying=[];rings=[];
+}
+
 /* ---------- Gun feel ---------- */
 let kick=0,sight=null,combo=0,lastKill=-9,pops=[];
 const buzz=pattern=>{if(isTouch&&!settings.muted&&navigator.vibrate){try{navigator.vibrate(pattern);}catch(e){}}};
@@ -1847,6 +2006,7 @@ function aimReach(){
     }
     if(t0<=t1)far=Math.min(far,t0);
   }
+  for(let t=6;t<far;t+=3)if(!hillClear(x,z,2.4,x+dx*t,z+dz*t,2.4)){far=t;break;}
   for(const e of enemies){
     const ahead=(e.x-x)*dx+(e.z-z)*dz,side=Math.abs((e.x-x)*dz-(e.z-z)*dx),r=e.radius+.3;
     if(ahead<=0||side>=r)continue;
@@ -1889,18 +2049,36 @@ function updateSight(){
   sight.ring.position.set(fx,groundY(fx,fz)+1.9,fz);
   sight.ring.scale.setScalar(camera.position.distanceTo(sight.ring.position)*(aim.enemy?.07:.048)*camera.fov/52);
 }
+// Into deep water: stuck fast for a few seconds, then hauled out on the side it came from.
+function sink(base){
+  const p=player,mid=streamZ(p.x,base),side=p.z<mid?-1:1;
+  p.stuck=4;p.stuckBase=base;p.stuckSide=side;p.turbo=0;p.z=mid+side*(DEEPHALF-3.2);
+  setRun(false);showBanner('STUCK!',2);
+  for(let i=0;i<10;i++)puff(p.x+(Math.random()-.5)*5,.8,p.z+(Math.random()-.5)*5,0xe8f8ff,3.5,.6+Math.random()*.3,false);
+  hiss(.4,.9,2600,200,'lowpass');tone(180,60,.6,.14,'sine');buzz([80,60,80]);
+}
+function pullOut(cost){
+  const p=player;
+  p.stuck=0;p.z=streamZ(p.x,p.stuckBase)+p.stuckSide*(DEEPHALF+3.5);pushOut(p);p.mx=undefined;
+  if(cost){p.hp=Math.max(1,p.hp-cost);showBanner('PULLED OUT  -'+cost+' ARMOUR',1.4);}
+}
 function updatePlayer(dt){
   const p=player,k=c=>keys[c]?1:0;
   if(p.down>0){
     // A short wait, then back with full armour and a shield.
     p.down-=dt;
-    if(p.down<=0){p.hp=p.maxHp;p.shield=4;p.mesh.root.visible=true;jingle([440,660,880],.09,.08);}
+    if(p.down<=0){if(p.stuck>0)pullOut(0);p.hp=p.maxHp;p.shield=4;p.mesh.root.visible=true;jingle([440,660,880],.09,.08);}
     p.vx=p.vz=0;placeTank(p);return;
   }
   const right=Math.max(k('KeyD'),k('ArrowRight')),left=Math.max(k('KeyA'),k('ArrowLeft'));
   const down=Math.max(k('KeyS'),k('ArrowDown')),up=Math.max(k('KeyW'),k('ArrowUp'));
   let moving=false;
-  if(behind()){
+  const held=p.stuck>0,boost=p.turbo>0?2.1:1;
+  if(held){
+    p.stuck-=dt;
+    if(Math.random()<dt*9)puff(p.x+(Math.random()-.5)*4,.4,p.z+(Math.random()-.5)*4,0xdff4ff,1.7,.5,false);
+    if(p.stuck<=0)pullOut(15);
+  }else if(behind()){
     // Drive like a vehicle: forward and back, and turn left or right.
     let drive=clamp(up-down-stick.y*1.25,-1,1);
     const turn=clamp(right-left+stick.x*Math.abs(stick.x),-1,1);
@@ -1912,7 +2090,7 @@ function updatePlayer(dt){
       p.h=wrapAngle(turnToward(p.h,runDir,2.5*dt));
     }else p.h=wrapAngle(p.h-turn*2.5*dt);
     if(Math.abs(drive)>.1){
-      const v=p.speed*(drive>0?drive:drive*.7)*climb(p.x,p.z,Math.sin(p.h)*Math.sign(drive),Math.cos(p.h)*Math.sign(drive));
+      const v=p.speed*boost*(drive>0?drive:drive*.7)*climb(p.x,p.z,Math.sin(p.h)*Math.sign(drive),Math.cos(p.h)*Math.sign(drive));
       p.x+=Math.sin(p.h)*v*dt;p.z+=Math.cos(p.h)*v*dt;moving=true;
     }
   }else{
@@ -1924,15 +2102,17 @@ function updatePlayer(dt){
       const want=Math.atan2(mx,mz);
       p.h=turnToward(p.h,want,8*dt);
       const grip=Math.max(.35,Math.cos(wrapAngle(want-p.h)))*climb(p.x,p.z,Math.sin(want),Math.cos(want));
-      p.x+=mx*p.speed*grip*dt;p.z+=mz*p.speed*grip*dt;moving=true;
+      p.x+=mx*p.speed*boost*grip*dt;p.z+=mz*p.speed*boost*grip*dt;moving=true;
     }
   }
   const wading=inStream(p.x,p.z);
-  if(moving&&Math.random()<dt*(wading?30:14)){
+  if(moving&&Math.random()<dt*(wading?30:14)*boost){
     const back=wading?Math.random()*3-1:2.2,side=wading?(Math.random()<.5?-1.8:1.8):0;
     puff(p.x-Math.sin(p.h)*back+Math.cos(p.h)*side,wading?.7:.6,p.z-Math.cos(p.h)*back-Math.sin(p.h)*side,wading?0xdff4ff:MAPS[settings.map].night?0x6b72a8:0xc8b48a,wading?1.9:1.4,.45,false);
   }
   pushOut(p);
+  if(!(p.stuck>0)){const base=deepAt(p.x,p.z,-.9);if(base!==null)sink(base);}
+  p.turbo=Math.max(0,p.turbo-dt);
 
   let want=null;
   if(mouseAim){
@@ -1965,7 +2145,8 @@ function updateEnemy(e,dt){
     const at=spawnPoint(e.radius);
     if(at){e.x=at.x;e.z=at.z;e.born=.8;e.mx=undefined;placeTank(e);return;}
   }
-  const sees=clearShot(e.x,e.z,player.x,player.z);
+  // A house or a hill in the way means no shot: the attacker has to come where it can be seen.
+  const sees=clearShot(e.x,e.z,player.x,player.z)&&hillClear(e.x,e.z,2.4*def.scale,player.x,player.z,2.4);
   e.strafeTime-=dt;
   if(e.strafeTime<=0){e.strafe=-e.strafe;e.strafeTime=1.2+Math.random()*2.2;}
   let move=null,pace=1;
@@ -1982,6 +2163,11 @@ function updateEnemy(e,dt){
   const forward=Math.max(.2,Math.cos(wrapAngle(move-e.h)))*climb(e.x,e.z,Math.sin(move),Math.cos(move));
   e.x+=Math.sin(move)*def.speed*pace*forward*dt;e.z+=Math.cos(move)*def.speed*pace*forward*dt;
   pushOut(e);
+  // Attackers stop at the edge of deep water, and slide along it.
+  if(deepAt(e.x,e.z,.6)!==null){
+    if(deepAt(e.x,oz,.6)===null)e.z=oz;else if(deepAt(ox,e.z,.6)===null)e.x=ox;else{e.x=ox;e.z=oz;}
+    const base=deepAt(e.x,e.z,0);if(base!==null)toBank(e,base,DEEPHALF+.8);
+  }
   // If something keeps the tank from moving, try another direction for a moment.
   if(Math.hypot(e.x-ox,e.z-oz)<def.speed*pace*dt*.25)e.stuck+=dt;else e.stuck=Math.max(0,e.stuck-dt);
   if(e.stuck>.7){e.stuck=0;e.unstick=.8;e.unstickAngle=Math.random()*Math.PI*2;e.strafe=-e.strafe;}
@@ -2062,6 +2248,7 @@ function step(dt){
   for(const e of enemies)updateEnemy(e,dt);
   separate();
   updateShells(dt);
+  updateBombs(dt);
   if(state!=='playing')return;
   updateDrops(dt);
   if(!waiting.length&&!enemies.length){
@@ -2100,7 +2287,7 @@ function updateCamera(dt,snap){
   // The camera rises and falls with the tank, a little softly.
   const under=groundY(player.x,player.z);
   camBase=snap?under:camBase+(under-camBase)*k;
-  const fov=settings.view==='soldier'?68-settings.zoom*30:52;
+  const fov=(settings.view==='soldier'?68-settings.zoom*30:52)+(player.turbo>0?11:0);
   if(Math.abs(camera.fov-fov)>.05){camera.fov=snap?fov:camera.fov+(fov-camera.fov)*k;camera.updateProjectionMatrix();}
   if(settings.view==='soldier'){
     // Head out of the hatch: the soldier's own eyes, over the gun.
@@ -2192,7 +2379,8 @@ function updateHud(){
   const ratio=p.hp/p.maxHp;
   $('hpFill').style.width=ratio*100+'%';
   $('hpFill').style.background=ratio>.5?'linear-gradient(90deg,#22c55e,#a3e635)':ratio>.25?'#facc15':'#ef4444';
-  $('buffs').textContent=(autoRun?'🔒 ':'')+(p.shield>0?'🛡 '+Math.ceil(p.shield)+'s  ':'')+(p.rapid>0?'⚡ '+Math.ceil(p.rapid)+'s':'');
+  updatePowers();
+  $('buffs').textContent=(autoRun?'🔒 ':'')+(p.turbo>0?'⚡ '+Math.ceil(p.turbo)+'s  ':'')+(p.shield>0?'🛡 '+Math.ceil(p.shield)+'s  ':'')+(p.rapid>0?'⚡ '+Math.ceil(p.rapid)+'s':'');
   $('wave').textContent='WAVE '+wave;
   $('leftText').textContent='ENEMIES '+(enemies.length+waiting.length);
   $('score').textContent=score;
@@ -2201,8 +2389,9 @@ function updateHud(){
   g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,240,240);
   if(behind()){g.translate(120,120);g.rotate(camYaw+lookYaw+Math.PI);g.scale(.82,.82);g.translate(-120,-120);}
   g.strokeStyle='#ffffff55';g.lineWidth=3;g.strokeRect(ax(-HALF),az(-HALF),HALF*2*s,HALF*2*s);
-  g.strokeStyle='#4cc3ff99';g.lineWidth=5;
-  for(const base of STREAMS){g.beginPath();for(let x=p.x-RANGE;x<=p.x+RANGE;x+=8){const v=clamp(x,-HALF,HALF);g.lineTo(ax(v),az(streamZ(v,base)));}g.stroke();}
+  for(const base of STREAMS){g.strokeStyle=DEEP.includes(base)?'#1d72d6':'#8adcff99';g.lineWidth=DEEP.includes(base)?12:4;g.beginPath();for(let x=p.x-RANGE;x<=p.x+RANGE;x+=8){const v=clamp(x,-HALF,HALF);g.lineTo(ax(v),az(streamZ(v,base)));}g.stroke();}
+  g.fillStyle='#c08a4a';
+  for(const base of DEEP)for(let x=bridgeFirst(base)+SPAN*Math.ceil((p.x-RANGE-bridgeFirst(base))/SPAN);x<p.x+RANGE;x+=SPAN)if(Math.abs(x)<HALF-10)g.fillRect(ax(x)-6,az(streamZ(x,base))-9,12,18);
   g.fillStyle='#ffffff40';for(const b of blocks)if(Math.abs(b.x-p.x)<RANGE&&Math.abs(b.z-p.z)<RANGE)g.fillRect(ax(b.x-b.hw),az(b.z-b.hd),b.hw*2*s,b.hd*2*s);
   // Anything further off than the radar reaches stays on its rim.
   const dot=(o,size,color)=>{
@@ -2222,17 +2411,17 @@ function paintLand(){
   const n=cells+1,c=document.createElement('canvas');c.width=c.height=n;
   const q=c.getContext('2d'),image=q.createImageData(n,n),def=MAPS[settings.map];
   const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
-  const ground=rgb(def.ground),path=rgb(def.path),high=rgb(def.speck),water=def.night?[40,90,170]:[62,165,230];
+  const ground=rgb(def.ground),path=rgb(def.path),high=rgb(def.speck),shallow=def.night?[70,125,200]:[130,215,245],deepWater=def.night?[20,50,120]:[24,98,185];
   for(let j=0;j<n;j++)for(let i=0;i<n;i++){
     const x=-HALF+i*HALF*2/cells,z=-HALF+j*HALF*2/cells,h=heights[j*n+i];
     // Hills are lit from the upper left, so their shape can be read.
     const shade=clamp(1+(h-heights[Math.max(0,j-1)*n+Math.max(0,i-1)])*.09,.7,1.25);
     const up=smooth(2,24,h),road=1-smooth(4,9,roadGap(x,z));
-    const wet=STREAMS.some(base=>Math.abs(z-streamZ(x,base))<5);
+    const wet=STREAMS.find(base=>Math.abs(z-streamZ(x,base))<halfOf(base)+1.8);
     for(let k=0;k<3;k++){
       let v=ground[k]+(high[k]-ground[k])*up;
       v+=(path[k]-v)*road;
-      image.data[(j*n+i)*4+k]=wet?water[k]:v*shade*(1+up*.08);
+      image.data[(j*n+i)*4+k]=wet===undefined?v*shade*(1+up*.08):(DEEP.includes(wet)?deepWater:shallow)[k];
     }
     image.data[(j*n+i)*4+3]=255;
   }
@@ -2251,6 +2440,15 @@ function drawMap(){
   for(const d of drops){
     g.fillStyle='#'+DROPS[d.kind].color.toString(16).padStart(6,'0');g.strokeStyle='#000';g.lineWidth=2;
     g.beginPath();g.arc(at(d.x),at(d.z),9,0,7);g.fill();g.stroke();
+  }
+  // Bridges over the deep rivers.
+  g.fillStyle='#8a5a2b';g.strokeStyle='#ffe2b0';g.lineWidth=2;
+  for(const base of DEEP){
+    const first=bridgeFirst(base);
+    for(let k=Math.ceil((-HALF+10-first)/SPAN);first+k*SPAN<HALF-10;k++){
+      const x=first+k*SPAN,w=BRIDGEHALF*2*s,h=(DEEPHALF*2+8)*s;
+      g.fillRect(at(x)-w/2,at(streamZ(x,base))-h/2,w,h);g.strokeRect(at(x)-w/2,at(streamZ(x,base))-h/2,w,h);
+    }
   }
   // The player, pointing the way the hull faces.
   g.save();g.translate(at(player.x),at(player.z));g.rotate(Math.PI-player.h);
@@ -2323,7 +2521,7 @@ function togglePause(){
   }
 }
 function toMenu(){
-  state='menu';releaseAll();clearPops();if(sight)sight.group.visible=false;
+  state='menu';releaseAll();clearPops();clearPowers();if(sight)sight.group.visible=false;
   $('hud').hidden=true;$('touch').hidden=true;$('banner').textContent='';show('menu');
 }
 function toggleMute(){settings.muted=!settings.muted;saveSettings();if(master)master.gain.value=settings.muted?0:.9;$('muteBtn').textContent=settings.muted?'🔇':'🔊';}
