@@ -65,7 +65,7 @@ const api={$,clamp,rand,mesh,box,ball,cyl,person,stage,house,palm,label,fit,onPl
 
 /* screens */
 function dispose(){if(!game)return;game.scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose();}});game=null;}
-function clearHud(){set('hint','');set('toast','');toastT=0;buttons([]);drag=null;$('intro').hidden=true;$('over').hidden=true;}
+function clearHud(){document.querySelectorAll('.gameui').forEach(e=>e.remove());set('hint','');set('toast','');toastT=0;buttons([]);drag=null;$('intro').hidden=true;$('over').hidden=true;}
 function menu(){dispose();clearHud();state='menu';def=null;$('hud').hidden=true;$('menu').hidden=false;renderMenu();}
 function load(d){dispose();clearHud();def=d;$('menu').hidden=true;$('hud').hidden=false;$('score').style.color='';api.score(0);api.info('');game=d.create(api);buttons(game.buttons);resize();}
 function open(id){const d=games.find(g=>g.id===id);if(!d)return;load(d);state='intro';set('iName',d.name);set('iHow',d.how);choice=null;$('choices').innerHTML='';$('go').hidden=!!d.choices;
