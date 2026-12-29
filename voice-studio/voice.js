@@ -60,9 +60,20 @@
   }
   const chargedWords = (text, style, age, dialect) => Math.ceil(billableWords(text) * rateFor(text, style, age, dialect));
 
-  // Testing with your own Gemini key (voice-studio.html#mykey). The key stays in this browser.
+  // Your own Gemini keys (shown to the owner, or at voice-studio.html#mykey). They stay in this browser.
+  // The first one is in use; a key that fails goes to the end of the list.
   const OWN_KEY = 'sitecraft-voice-own-key';
-  const ownKey = () => store.get(OWN_KEY) || '';
+  const KEY_PATTERN = /^[A-Za-z0-9._-]{20,200}$/;
+  // What Google says when the trouble is the key, so another key may work.
+  const KEY_TROUBLE = /quota|credit|billing|prepa|exhaust|rate limit|api[ _]?key|permission|denied|suspended|disabled|leaked|has not been used|check the key/i;
+  const ownKeys = () => store.get(OWN_KEY).split(/\s+/).filter((key) => KEY_PATTERN.test(key));
+  const saveKeys = (keys) => store.set(OWN_KEY, keys.join('\n'));
+  const ownKey = () => ownKeys()[0] || '';
+  function nextKey() {
+    const keys = ownKeys();
+    saveKeys([...keys.slice(1), keys[0]]);
+    showKeys();
+  }
   const requestHeaders = () => ({ 'Content-Type': 'application/json', ...(ownKey() ? { 'X-Gemini-Key': ownKey() } : {}) });
 
   async function post(action, body) {
@@ -218,6 +229,7 @@
   function renderOwner(result) {
     const box = $('#ownerBanner');
     state.owner = Boolean(result && result.owner);
+    showKeys();
     if (!state.owner) { box.hidden = true; return; }
     box.hidden = false;
     box.innerHTML = '';
@@ -323,22 +335,62 @@
     updateCount();
   }
 
-  function setupOwnKey() {
-    const box = $('#ownKeyBox');
-    const show = () => {
-      box.hidden = !(ownKey() || location.hash === '#mykey');
-      $('#ownKeyState').textContent = ownKey() ? 'Your key is in use. No words are used.' : '';
-      $('#ownKeyRemove').hidden = !ownKey();
-    };
-    $('#ownKeySave').addEventListener('click', () => {
-      const key = $('#ownKeyInput').value.trim();
-      if (!/^[A-Za-z0-9._-]{20,200}$/.test(key)) { $('#ownKeyState').textContent = 'That does not look like a Gemini key.'; return; }
-      store.set(OWN_KEY, key);
-      location.reload();
+  function showKeys(note) {
+    const keys = ownKeys();
+    $('#ownKeyBox').hidden = !(keys.length || state.owner || location.hash === '#mykey');
+    const list = $('#ownKeyList');
+    list.innerHTML = '';
+    keys.forEach((key, i) => {
+      const row = document.createElement('div');
+      row.className = 'vs-code-row';
+      const name = document.createElement('code');
+      name.textContent = `Key ${i + 1} ····${key.slice(-4)}${i ? '' : ' · in use'}`;
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'vs-btn small ghost';
+      remove.textContent = 'Remove';
+      remove.addEventListener('click', () => { saveKeys(ownKeys().filter((k) => k !== key)); keysChanged('Key removed.'); });
+      row.append(name, remove);
+      list.append(row);
     });
-    $('#ownKeyRemove').addEventListener('click', () => { store.set(OWN_KEY, ''); location.reload(); });
-    window.addEventListener('hashchange', show);
-    show();
+    $('#ownKeyState').textContent = note || (keys.length ? 'Voices are made with your key. No words are used.' : '');
+  }
+
+  // Switches the page between your keys and the site's own voices, without a reload.
+  function keysChanged(note) {
+    const usable = state.serverEnabled || Boolean(ownKey());
+    state.config.enabled = usable;
+    state.config.textTools = state.serverTextTools || Boolean(ownKey());
+    $('#textTools').hidden = !state.config.textTools;
+    $('#offBanner').hidden = usable;
+    showKeys(note);
+    updateCount();
+  }
+
+  function addKeys(text) {
+    const found = String(text).split(/[\s,;'"]+/).filter((key) => KEY_PATTERN.test(key));
+    if (!found.length) { showKeys('That does not look like a Gemini key.'); return; }
+    const first = !ownKey();
+    saveKeys([...new Set([...ownKeys(), ...found])]);
+    $('#ownKeyInput').value = '';
+    const count = ownKeys().length;
+    keysChanged(`Saved. ${count} key${count === 1 ? '' : 's'} ready. No words are used.`);
+    if (first && state.words === null) loadWallet(state.token).catch(() => {});
+  }
+
+  function setupOwnKey() {
+    const input = $('#ownKeyInput');
+    $('#ownKeySave').addEventListener('click', () => addKeys(input.value));
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addKeys(input.value); } });
+    // A pasted list would lose its line breaks in the box, so several keys are taken straight from the clipboard.
+    input.addEventListener('paste', (e) => {
+      const text = e.clipboardData?.getData('text') || '';
+      if (text.trim().split(/[\s,;]+/).length < 2) return;
+      e.preventDefault();
+      addKeys(text);
+    });
+    window.addEventListener('hashchange', () => showKeys());
+    showKeys();
   }
 
   async function init() {
@@ -350,6 +402,8 @@
       const config = await response.json();
       if (config.ok) state.config = { ...FALLBACK, ...config };
     } catch {}
+    state.serverEnabled = state.config.enabled;
+    state.serverTextTools = state.config.textTools;
     if (ownKey()) Object.assign(state.config, { enabled: true, textTools: true });
     applyConfig();
     if (state.config.enabled) {
@@ -519,19 +573,28 @@
   async function makePart(job, index) {
     const part = job.parts[index];
     let response;
-    try {
-      response = await fetch(API + 'generate', {
-        method: 'POST', headers: requestHeaders(),
-        body: JSON.stringify({ token: state.token, text: part.text, lines: part.lines, style: job.style, voice: job.voice, age: job.age, character: job.character, intensity: job.intensity, dialect: job.dialect }),
-      });
-    } catch {
-      throw Object.assign(new Error('Could not reach the server.'), { code: 'NETWORK' });
-    }
-    const type = response.headers.get('Content-Type') || '';
-    if (!response.ok || !type.includes('audio')) {
+    // With several keys of your own, each gets one try before giving up.
+    for (let tries = ownKeys().length; ; tries -= 1) {
+      try {
+        response = await fetch(API + 'generate', {
+          method: 'POST', headers: requestHeaders(),
+          body: JSON.stringify({ token: state.token, text: part.text, lines: part.lines, style: job.style, voice: job.voice, age: job.age, character: job.character, intensity: job.intensity, dialect: job.dialect }),
+        });
+      } catch {
+        throw Object.assign(new Error('Could not reach the server.'), { code: 'NETWORK' });
+      }
+      const type = response.headers.get('Content-Type') || '';
+      if (response.ok && type.includes('audio')) break;
       const data = await response.json().catch(() => ({}));
+      if (data.code === 'OWN_KEY' && tries > 1 && KEY_TROUBLE.test(data.error || '')) {
+        nextKey();
+        status('That key did not work. Trying your next key…');
+        continue;
+      }
       if (data.code === 'NO_WORDS') setWords(data.words);
-      throw Object.assign(new Error(data.error || 'The voice could not be made.'), { code: data.code });
+      // "Too many requests" from the site itself: wait and try again.
+      const code = data.code || (response.status === 429 && ownKey() ? 'BUSY' : undefined);
+      throw Object.assign(new Error(data.error || 'The voice could not be made.'), { code });
     }
     const blob = await response.blob();
     part.blob = blob;

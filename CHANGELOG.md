@@ -322,3 +322,6 @@ The old "Rs 1,999, 10,000 replies included" and "Rs 599 per 10,000 replies" are 
 
 ## Text to Voice: Reels & YouTube tools
 - After a voice is made: change speed (0.9x to 1.25x, same pitch), mix in your own background music, and download SRT captions. All in the browser, no words used. Caption timing is estimated from the audio and its pauses.
+
+## Text to Voice: several own Gemini keys
+- The owner wallet now sees the key box without `#mykey` (others still need it). Add several keys, or paste a list at once. When a key is out of quota or credits, or not valid, the next one is tried by itself. Keys stay in that browser; the server is unchanged.
