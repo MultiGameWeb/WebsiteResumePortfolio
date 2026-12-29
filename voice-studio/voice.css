@@ -24,6 +24,8 @@ body.vs-page:before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:
 .vs-code p{max-width:420px;margin:8px 0;color:var(--vs-muted);font-size:12px;line-height:1.6}
 .vs-code-row{display:flex;gap:8px;margin-top:8px;align-items:center}
 .vs-code code{padding:6px 8px;border-radius:8px;background:var(--vs-panel2);font-size:12px;word-break:break-all}
+#ownKeySave{white-space:nowrap;flex:none}
+#ownKeyList code{flex:1;min-width:0;padding:6px 8px;border-radius:8px;background:var(--vs-panel2);font-size:12px;word-break:break-all}
 .vs-code input{flex:1;min-width:0}
 
 .vs-owner{display:grid;gap:6px;border-color:rgba(248,113,113,.45);background:rgba(248,113,113,.08);color:#fecaca}
