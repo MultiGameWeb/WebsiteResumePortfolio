@@ -30,7 +30,8 @@
     ],
   };
 
-  const state = { config: FALLBACK, token: store.get(WALLET_KEY), words: null, urls: [], job: null, running: false, stop: false, lastText: '', undoText: '' };
+  const state = { config: FALLBACK, token: store.get(WALLET_KEY), words: null, urls: [], job: null, running: false, stop: false, lastText: '', undoText: '',
+    direction: '', readText: '', briefScript: '', beforeBrief: null, reading: false };
   // ~5–6 minutes of speech per part; must stay under the server's 800-word limit.
   const PART_WORDS = 750;
   const AUTO_RETRIES = 3;
@@ -53,7 +54,7 @@
   function rateFor(text, style, age, dialect, character = selected('character')) {
     const m = state.config.multipliers || { flash: 1.5, lite: 1 };
     const acting = Boolean(state.config.styles.find((item) => item.id === style)?.acting);
-    if (acting || (character && character !== 'none') || (age && age !== 'adult') || (dialect && dialect !== 'none')) return m.flash;
+    if (acting || state.direction || (character && character !== 'none') || (age && age !== 'adult') || (dialect && dialect !== 'none')) return m.flash;
     const indic = (String(text).match(/[\u0900-\u0d7f]/g) || []).length;
     const latin = (String(text).match(/[A-Za-z]/g) || []).length;
     return indic > latin ? 1 : m.lite;
@@ -200,7 +201,7 @@
     const info = $('#wordInfo');
     info.textContent = !words ? '0 words' : parts > 1 ? `${fmt(words)} words · ${parts} parts${dialogue ? '' : ' (~5–6 min each)'}` : `${fmt(words)} word${words === 1 ? '' : 's'}`;
     const btn = $('#generateBtn');
-    if (state.running) return;
+    if (state.running || state.reading) return;
     btn.textContent = !words ? '🎙️ Make voice' : parts > 1 ? `🎙️ Make ${parts} parts · uses ${fmt(words)} words` : `🎙️ Make voice · uses ${fmt(words)} word${words === 1 ? '' : 's'}`;
     if (ownKey() && words) btn.textContent = parts > 1 ? `🎙️ Make ${parts} parts · your key` : '🎙️ Make voice · your key';
     btn.disabled = !state.config.enabled || !words;
@@ -285,7 +286,7 @@
   async function saveJob(job) {
     try {
       await idbSet('job', {
-        savedAt: Date.now(), fullText: job.fullText, base: job.base, style: job.style, voice: job.voice, age: job.age, character: job.character, intensity: job.intensity, dialect: job.dialect,
+        savedAt: Date.now(), fullText: job.fullText, base: job.base, style: job.style, voice: job.voice, age: job.age, character: job.character, intensity: job.intensity, dialect: job.dialect, direction: job.direction,
         parts: job.parts.map((p) => ({ text: p.text, lines: p.lines, words: p.words, fileName: p.fileName, done: p.done, blob: p.blob || null })),
       });
     } catch { /* private mode or storage full: the job still works, it just is not kept */ }
@@ -319,6 +320,11 @@
     const intensityInput = document.querySelector(`input[name="intensity"][value="${selected('intensity') || 'natural'}"]`);
     if (intensityInput) intensityInput.checked = true;
     if (job.dialect) $('#dialect').value = job.dialect;
+    if (job.direction && $('#script').value.trim() === String(job.fullText || '').trim()) {
+      state.direction = job.direction;
+      state.briefScript = state.readText = $('#script').value.trim();
+      showBrief();
+    }
     buildRows(job);
     job.parts.forEach((p, i) => { if (p.done) showPartReady(job, i, p.blob); });
     state.job = job;
@@ -578,7 +584,7 @@
       try {
         response = await fetch(API + 'generate', {
           method: 'POST', headers: requestHeaders(),
-          body: JSON.stringify({ token: state.token, text: part.text, lines: part.lines, style: job.style, voice: job.voice, age: job.age, character: job.character, intensity: job.intensity, dialect: job.dialect }),
+          body: JSON.stringify({ token: state.token, text: part.text, lines: part.lines, style: job.style, voice: job.voice, age: job.age, character: job.character, intensity: job.intensity, dialect: job.dialect, direction: job.direction }),
         });
       } catch {
         throw Object.assign(new Error('Could not reach the server.'), { code: 'NETWORK' });
@@ -686,9 +692,105 @@
     $('#continueBtn').hidden = false;
   }
 
+  // ---------- a prompt: what to say and how it should sound ----------
+
+  // Words that suggest the box holds wishes about the voice, not only the words to speak.
+  // The AI then decides; a plain script is left as it is.
+  const PROMPT_CUES = /voice|narrat|\btone\b|\bscript\b|accent|\b(fe)?male\b|\bprompt\b|\bspeak\b|\bsay this\b|\bread (this|the|it)\b|\bstyle\b|\bemotion|\bpace\b|వాయిస్|గొంతు|స్వరం|టోన్|స్క్రిప్ట్|యాసలో|ఆడియో|आवाज़|आवाज|वॉइस|स्क्रिप्ट/i;
+
+  const choose = (name, value) => {
+    const input = value && document.querySelector(`input[name="${name}"][value="${value}"]`);
+    if (input) input.checked = true;
+  };
+
+  function showBrief() {
+    const box = $('#briefBox');
+    box.hidden = !state.direction;
+    $('#briefText').textContent = state.direction;
+  }
+
+  const settingsNow = () => ({ style: selected('style'), voice: selected('voice'), intensity: selected('intensity'), character: selected('character'), age: selected('age'), dialect: $('#dialect').value });
+
+  // Puts the voice controls back as they were before a prompt set them.
+  function dropBrief() {
+    const before = state.beforeBrief;
+    if (before) {
+      for (const name of ['style', 'voice', 'intensity', 'character', 'age']) choose(name, before[name]);
+      $('#dialect').value = before.dialect;
+    }
+    state.beforeBrief = null;
+    state.direction = '';
+    state.briefScript = '';
+    showBrief();
+  }
+
+  function applyBrief(brief, original) {
+    state.beforeBrief = settingsNow();
+    state.undoText = original;
+    $('#script').value = brief.script;
+    $('#undoBtn').hidden = false;
+    choose('style', brief.style);
+    choose('voice', brief.voice);
+    choose('intensity', brief.intensity);
+    choose('character', brief.character);
+    choose('age', brief.age);
+    if (brief.dialect && [...$('#dialect').options].some((o) => o.value === brief.dialect)) $('#dialect').value = brief.dialect;
+    state.direction = brief.direction || '';
+    state.briefScript = state.readText = brief.script.trim();
+    showBrief();
+  }
+
+  // Returns true when the voice can be made straight away.
+  async function readPrompt(text) {
+    const btn = $('#generateBtn');
+    state.reading = true;
+    btn.disabled = true;
+    btn.textContent = '⏳ Reading your prompt…';
+    status('Reading your prompt to find the voice-over words and how you want them…');
+    let brief;
+    try {
+      // With several keys of your own, each gets one try.
+      for (let tries = ownKeys().length; ; tries -= 1) {
+        brief = await post('brief', { token: state.token, text });
+        if (brief.code === 'OWN_KEY' && tries > 1 && KEY_TROUBLE.test(brief.error || '')) { nextKey(); continue; }
+        break;
+      }
+    } catch {
+      brief = { ok: false, error: 'Could not reach the server.' };
+    } finally {
+      state.reading = false;
+    }
+    if (!brief.ok) {
+      state.readText = text;
+      updateCount();
+      status(`${brief.error || 'Could not read your prompt.'} Tap “Make voice” again to read the whole text as it is.`, 'error');
+      return false;
+    }
+    if (!brief.isPrompt) {
+      state.readText = text;
+      updateCount();
+      status('This is a plain script, so it is read as it is.');
+      return true;
+    }
+    dropBrief();
+    applyBrief(brief, text);
+    updateCount();
+    if (!brief.exact) {
+      status(brief.written ? 'I wrote the voice-over from your prompt. Check it, then tap “Make voice”.' : 'Check the voice-over words, then tap “Make voice”.', 'ok');
+      return false;
+    }
+    status('Only your voice-over words are kept in the box; the rest sets the voice. “Undo” brings your prompt back.', 'ok');
+    return true;
+  }
+
   async function generate() {
-    const text = $('#script').value.trim();
+    if (state.running || state.reading) return;
+    let text = $('#script').value.trim();
     if (!text) { status('Please type or paste some text first.', 'error'); return; }
+    if (state.config.textTools && text !== state.readText && PROMPT_CUES.test(text)) {
+      if (!(await readPrompt(text))) return;
+      text = $('#script').value.trim();
+    }
     const cast = activeCast(text);
     const dialogue = cast ? castParts(cast) : null;
     const texts = dialogue ? dialogue.map((lines) => lines.map((l) => l.text).join('\n')) : splitParts(text);
@@ -724,7 +826,7 @@
     }
     const job = {
       fullText: text, base,
-      style, voice: selected('voice'), age: selected('age'), character: selected('character'), intensity, dialect: $('#dialect').value,
+      style, voice: selected('voice'), age: selected('age'), character: selected('character'), intensity, dialect: $('#dialect').value, direction: state.direction,
       parts: texts.map((t, i) => ({ text: t, lines: dialogue ? dialogue[i].map((l, n) => castLine(l, n, cast.names)) : undefined, words: cost(t, style, i), done: false, fileName: texts.length > 1 ? `${base}-${i + 1}.wav` : `${base}.wav` })),
       rows: [],
     };
@@ -929,7 +1031,20 @@
 
   // ---------- events ----------
 
-  $('#script').addEventListener('input', updateCount);
+  $('#script').addEventListener('input', () => {
+    // The wishes belong to their script: a different one starts without them.
+    const value = $('#script').value;
+    const mine = state.briefScript;
+    if (mine && (!value.trim() || (mine && !value.includes(mine.slice(0, 15)) && !value.includes(mine.slice(-15))))) dropBrief();
+    updateCount();
+  });
+  $('#briefRemove').addEventListener('click', () => { state.direction = ''; showBrief(); updateCount(); });
+  $('#briefBtn').addEventListener('click', async () => {
+    const text = $('#script').value.trim();
+    if (state.running || state.reading) return;
+    if (!text) { status('Please type or paste some text first.', 'error'); return; }
+    if (await readPrompt(text)) status($('#status').textContent + ' Tap “Make voice” when ready.', 'ok');
+  });
   $('#castOn').addEventListener('change', updateCount);
   $('#generateBtn').addEventListener('click', generate);
   for (const selector of ['#styles', '#characters', '#ages', '#dialect']) $(selector).addEventListener('change', updateCount);
@@ -943,6 +1058,7 @@
     state.urls.forEach((u) => URL.revokeObjectURL(u));
     state.urls = [];
     state.job = null;
+    dropBrief();
     $('#parts').innerHTML = '';
     $('#result').hidden = true;
     $('#continueBtn').hidden = true;
@@ -951,7 +1067,15 @@
   });
   $('#rewriteBtn').addEventListener('click', (e) => textTool('rewrite', e.currentTarget));
   $('#translateBtn').addEventListener('click', (e) => textTool('translate', e.currentTarget));
-  $('#undoBtn').addEventListener('click', () => { $('#script').value = state.undoText; $('#undoBtn').hidden = true; updateCount(); status(''); });
+  $('#undoBtn').addEventListener('click', () => {
+    $('#script').value = state.undoText;
+    $('#undoBtn').hidden = true;
+    // Back to the prompt as typed: "Make voice" now reads it as it is.
+    state.readText = state.undoText.trim();
+    dropBrief();
+    updateCount();
+    status('');
+  });
   $('#reportToggle').addEventListener('click', () => { const f = $('#reportForm'); f.hidden = !f.hidden; });
   $('#reportForm').addEventListener('submit', report);
   $('#recoverBtn').addEventListener('click', recover);

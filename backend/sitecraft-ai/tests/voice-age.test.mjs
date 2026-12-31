@@ -1,5 +1,5 @@
 // Text to Voice: voice ages, world languages and how their words are counted.
-import { AGES, CHARACTERS, DIALECTS, INTENSITIES, STYLES, billableWords, chargedWords, chooseStyle, wordMultipliers, detectLanguage, guessStyle, planVoice, synthesize } from '../voice-studio.js';
+import { AGES, CHARACTERS, DIALECTS, INTENSITIES, STYLES, billableWords, chargedWords, chooseStyle, wordMultipliers, detectLanguage, guessStyle, planLine, planVoice, readBrief, synthesize } from '../voice-studio.js';
 let pass = 0, fail = 0;
 const ok = (name, cond, extra = '') => { cond ? pass++ : fail++; console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${cond ? '' : '  -> ' + extra}`); };
 const both = { sarvam: true, gemini: true };
@@ -82,6 +82,31 @@ sent.length = 0;
 const girl = plan({ age: 'child', voice: 'female', lang: '' });
 await synthesize({ VOICE_GEMINI_API_KEY: 'k' }, girl, 'Hi!');
 ok('a working age voice is used as chosen', sent.join() === 'Leda' && !girl.voiceFellBack, sent.join());
+globalThis.fetch = realFetch;
+
+// ---- a prompt: the words are read out, the wishes set the voice ----
+const promptText = 'Make a soft young female voice, slow, Telangana accent.\nVoice over: "నమస్కారం మిత్రులారా. ఈ రోజు ఒక కథ."';
+const answer = { isPrompt: true, script: 'నమస్కారం మిత్రులారా. ఈ రోజు ఒక కథ.', written: false, style: 'narration', intensity: 'subtle', voice: 'female', age: 'young', character: '', dialect: 'telangana', direction: 'Speak softly and slowly.' };
+const brief = await readBrief({}, promptText, async (env, key, request) => {
+  ok('the AI gets the whole prompt and the lists of styles and accents', request.prompt === promptText && /narration \(Narration\)/.test(request.system) && /telangana \(Telangana\)/.test(request.system));
+  return answer;
+});
+ok('only the words come back as the script, with the voice settings', brief.isPrompt && brief.exact && brief.script === answer.script && brief.voice === 'female' && brief.age === 'young' && brief.dialect === 'telangana' && brief.style === 'narration' && brief.direction === 'Speak softly and slowly', JSON.stringify(brief));
+ok('words the AI changed are flagged for checking', (await readBrief({}, promptText, async () => ({ ...answer, script: 'నమస్కారం అందరికీ.' }))).exact === false);
+const written = await readBrief({}, 'Write a short shop advert and say it happily.', async () => ({ isPrompt: true, written: true, script: 'Visit our shop today!' }));
+ok('a voice-over the AI wrote is flagged for checking', written.written && written.exact === false);
+ok('a plain script stays as it is', (await readBrief({}, 'Once upon a time.', async () => ({ isPrompt: false, script: 'x' }))).isPrompt === false);
+const odd = await readBrief({}, 'voice: hi', async () => ({ isPrompt: true, script: 'hi', style: 'toString', age: 'martian', voice: 'robot', dialect: '__proto__', direction: 'a\nb'.repeat(400) }));
+ok('unknown choices are dropped and the direction is kept short', !odd.style && !odd.age && !odd.voice && !odd.dialect && odd.direction.length <= 300 && !odd.direction.includes('\n'), JSON.stringify(odd));
+ok('a prompt with no words is refused', await readBrief({}, 'voice please', async () => ({ isPrompt: true, script: '' })).then(() => false, () => true));
+const wished = plan({ direction: 'Speak softly and slowly.' });
+ok('a direction needs the acting engine and is added to the style', wished.engine === 'gemini-flash' && /Speak softly and slowly$/.test(wished.prompt) && plan({}).engine === 'sarvam');
+ok('a direction reaches dialogue lines too', /whisper it/.test(planLine({ voice: 'male' }, { style: 'normal', lang: '', available: both, direction: 'whisper it' }).prompt));
+sent.length = 0;
+let speech = null;
+globalThis.fetch = async (url, init) => { speech = JSON.parse(init.body).contents[0].parts[0]; return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/wav', data: wav } }] } }] }), { status: 200 }); };
+await synthesize({ VOICE_GEMINI_API_KEY: 'k' }, plan({ lang: '', direction: 'Speak softly' }), brief.script);
+ok('Google is given only the words as text; the wishes go as the style, so they are not read out', speech.text === brief.script && /Speak softly/.test(speech.speech_metadata.style), JSON.stringify(speech));
 globalThis.fetch = realFetch;
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

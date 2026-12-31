@@ -18,8 +18,11 @@
 //        (headers X-Words-Used, X-Words-Left, X-Voice-Engine; errors are JSON)
 //   POST /api/voice/rewrite    { token, text, dialect }        -> { text }
 //   POST /api/voice/translate  { token, text, to }             -> { text }
-//   generate also takes { lines: [{ text, voice, variant, age, character }] } for a dialogue
-//   (generate, auto, rewrite, translate accept X-Gemini-Key: the caller's own key, no words charged)
+//   generate also takes { lines: [{ text, voice, variant, age, character }] } for a dialogue,
+//   and { direction } : how to deliver it, in plain English (never read out)
+//   POST /api/voice/brief      { token, text }                 -> { isPrompt, script, exact, written,
+//        style, intensity, voice, age, character, dialect, direction }  (a prompt split into the words and the wishes)
+//   (generate, auto, brief, rewrite, translate accept X-Gemini-Key: the caller's own key, no words charged)
 //   POST /api/voice/report     { token, reason, text }         -> { ok }
 //   POST /api/voice/order      { token, pack }                 -> Razorpay order
 //   POST /api/voice/verify     { token, orderId, paymentId, signature } -> { words }
@@ -286,6 +289,67 @@ export async function chooseStyle(env, text, call = callGemini) {
 // has one adult male and one adult female voice. The base voice is a Gemini voice that sounds closest to the age
 // (names from Google's voice list: Leda youthful, Puck upbeat, Zephyr bright, Aoede breezy, Orus firm, Gacrux mature,
 // Algenib gravelly). If Google refuses a name, the adult voice is used with the same description.
+// A prompt says what to speak and how it should sound. Only the words are read out;
+// the wishes become the voice settings and a short direction for the voice actor.
+const MAX_DIRECTION_CHARS = 300;
+const cleanDirection = value => String(typeof value === "string" ? value : "").replace(/[\u0000-\u001F\u007F]+/g, " ").replace(/\s+/g, " ").trim().slice(0, MAX_DIRECTION_CHARS).replace(/[.\s]+$/, "");
+const BRIEF_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    isPrompt: { type: "BOOLEAN" }, script: { type: "STRING" }, written: { type: "BOOLEAN" },
+    style: { type: "STRING" }, intensity: { type: "STRING" }, voice: { type: "STRING" }, age: { type: "STRING" },
+    character: { type: "STRING" }, dialect: { type: "STRING" }, direction: { type: "STRING" }
+  },
+  required: ["isPrompt"]
+};
+// Letters, vowel signs and digits only, to check the words were copied and not changed.
+const bareText = value => String(value).normalize("NFC").toLowerCase().replace(/[\p{P}\p{S}\p{Z}\s\u200c\u200d]+/gu, "");
+
+export async function readBrief(env, text, call = callGemini) {
+  const ids = map => Object.entries(map).map(([id, item]) => `${id} (${item.label})`).join(", ");
+  const result = await call(env, "VOICE_GEMINI_API_KEY", {
+    model: env?.VOICE_TEXT_MODEL || DEFAULT_MODELS.text,
+    temperature: 0.1,
+    maxAttempts: 3,
+    system: [
+      "The input to a text-to-speech tool is either a plain script, to be read aloud exactly as it is, or a request: voice-over words together with wishes about them (voice, tone, accent, age, pace, mood, scene notes).",
+      "isPrompt: false for a plain script (a story, advert, speech or dialogue), even if it talks about voices. Then return nothing else.",
+      "For a request:",
+      "script: only the words to be spoken. Copy them exactly, character for character, in their own language and script. Do not translate, correct, shorten or add words. Leave out headings and labels such as 'Voice over:' or 'Script:', instructions, scene and camera notes, timestamps, music notes and surrounding quotation marks. Keep the line breaks. If several people speak, start each line with the speaker's name and a colon.",
+      "written: true only if the request gives no words to speak and asks you to write them. Then write them in the requested language (Telugu in Telugu script, Hindi in Devanagari) and keep to the requested length.",
+      "style, intensity, voice, age, character, dialect: ids from the lists below. style: the closest to the wishes and the words. voice: female or male, empty if not said. age: empty if not said. character: empty unless an animal voice is asked for. dialect: empty unless an accent or region is asked for.",
+      "direction: one or two short sentences in English telling the voice actor how to deliver it (pace, mood, tone, pauses, emphasis), as the request asks. Never put words from the script in it. Empty if nothing is asked.",
+      "Return JSON only.",
+      `style ids: ${ids(STYLES)}`,
+      `intensity ids: ${Object.keys(INTENSITIES).join(", ")}`,
+      `age ids: ${Object.keys(AGES).join(", ")}`,
+      `character ids: ${Object.keys(CHARACTERS).filter(id => id !== "none").join(", ")}`,
+      `dialect ids: ${ids(Object.fromEntries(Object.entries(DIALECTS).filter(([id]) => id !== "none")))}`
+    ].join("\n"),
+    prompt: String(text),
+    schema: BRIEF_SCHEMA
+  });
+  if (!result?.isPrompt) return { isPrompt: false };
+  const script = cleanText(result.script).slice(0, MAX_TEXT_CHARS);
+  if (!script) throw new Error("No words to speak were found.");
+  const known = (map, id) => (Object.hasOwn(map, id) ? id : "");
+  const written = Boolean(result.written);
+  const source = bareText(text);
+  return {
+    isPrompt: true,
+    script,
+    written,
+    exact: !written && script.split("\n").every(line => source.includes(bareText(line))),
+    style: known(STYLES, result.style),
+    intensity: known(INTENSITIES, result.intensity),
+    voice: result.voice === "male" || result.voice === "female" ? result.voice : "",
+    age: known(AGES, result.age),
+    character: known(CHARACTERS, result.character),
+    dialect: known(DIALECTS, result.dialect),
+    direction: cleanDirection(result.direction)
+  };
+}
+
 export const AGES = {
   child: { label: "Child", note: "About 8 years old" },
   teen: { label: "Teen", note: "About 15" },
@@ -482,19 +546,20 @@ export function chunkText(text, max = CHUNK_CHARS) {
 }
 
 // Which engine, model, voice and style prompt to use.
-export function planVoice({ style, voice, dialect, age, character, intensity, lang, available }) {
+export function planVoice({ style, voice, dialect, age, character, intensity, lang, available, direction }) {
   const s = STYLES[style] || STYLES.normal;
   const d = DIALECTS[dialect] && dialect !== "none" ? DIALECTS[dialect] : null;
   const gender = voice === "male" ? "male" : "female";
   const who = character && character !== "none" && CHARACTERS[character] ? character : "none";
   const ageId = who === "none" && AGES[age] && age !== "adult" ? age : "adult";
   const strength = s.engine === "acting" && INTENSITIES[intensity] ? INTENSITIES[intensity].prompt : "";
-  const prompt = [who === "none" ? "" : characterPrompt(CHARACTERS[who].how), ageId === "adult" ? "" : agePrompt(ageId, gender), s.prompt, strength, d?.prompt].filter(Boolean).join(". ");
+  const wishes = cleanDirection(direction);
+  const prompt = [who === "none" ? "" : characterPrompt(CHARACTERS[who].how), ageId === "adult" ? "" : agePrompt(ageId, gender), s.prompt, strength, d?.prompt, wishes].filter(Boolean).join(". ");
   let engine;
   if (who !== "none" || ageId !== "adult") {
     // Only Gemini can act an age; without it there is no honest way to make this voice.
     engine = available.gemini ? "gemini-flash" : null;
-  } else if (s.engine === "auto" && !d) {
+  } else if (s.engine === "auto" && !d && !wishes) {
     engine = lang && available.sarvam ? "sarvam" : available.gemini ? "gemini-lite" : null;
   } else {
     engine = available.gemini ? "gemini-flash" : lang && available.sarvam ? "sarvam" : null;
@@ -520,8 +585,8 @@ const LINE_GAP_MS = 350;
 const VARIANTS = { female: ["Kore", "Aoede", "Leda", "Zephyr"], male: ["Charon", "Puck", "Fenrir", "Orus"] };
 
 // Every line is made with the acting engine so all speakers sound alike in quality.
-export function planLine(line, { style, dialect, intensity, lang, available }) {
-  const plan = planVoice({ style, dialect, intensity, lang, voice: line.voice, age: line.age, character: line.character, available: { gemini: available.gemini, sarvam: false } });
+export function planLine(line, { style, dialect, intensity, lang, available, direction }) {
+  const plan = planVoice({ style, dialect, intensity, lang, direction, voice: line.voice, age: line.age, character: line.character, available: { gemini: available.gemini, sarvam: false } });
   if (!plan) return null;
   const gender = line.voice === "male" ? "male" : "female";
   const variant = Math.floor(Number(line.variant));
@@ -980,7 +1045,7 @@ export async function handleVoiceStudioRoute(request, env, url, ctx) {
   if (!db?.prepare) return reply({ ok: false, error: "Text to Voice is not available right now." }, 503, origin);
 
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-  const limits = { generate: 6, rewrite: 10, translate: 10, report: 10, wallet: 20 };
+  const limits = { generate: 6, rewrite: 10, translate: 10, brief: 8, report: 10, wallet: 20 };
   if (throttled(`${action}:${ip}`, limits[action] || 15)) return reply({ ok: false, error: "Too many requests. Please wait a minute." }, 429, origin);
 
   let body;
@@ -1022,7 +1087,7 @@ export async function handleVoiceStudioRoute(request, env, url, ctx) {
       const auto = body.style === "auto" ? guessStyle(text) : null;
       const style = auto ? auto.style : STYLES[body.style] ? body.style : "normal";
       const lang = detectLanguage(text);
-      const options = { style, dialect: body.dialect, intensity: auto ? auto.intensity : body.intensity, lang, available: engines(env) };
+      const options = { style, dialect: body.dialect, intensity: auto ? auto.intensity : body.intensity, lang, available: engines(env), direction: body.direction };
       const linePlans = lines ? lines.map(l => planLine(l, options)) : null;
       if (linePlans && linePlans.some(p => !p)) return reply({ ok: false, error: "Character voices need the Gemini voice engine, which is not set up yet. Please try again later." }, 503, origin);
       const plan = linePlans ? linePlans[0] : planVoice({ ...options, voice: body.voice, age: body.age, character: body.character });
@@ -1101,6 +1166,22 @@ export async function handleVoiceStudioRoute(request, env, url, ctx) {
       if (!engines(env).gemini || (!ownKey && !(await reserveTextCall(db, token)))) return reply({ ok: true, ...guessStyle(text) }, 200, origin);
       const chosen = await chooseStyle(env, text);
       return reply({ ok: true, ...chosen }, 200, origin);
+    }
+
+    if (action === "brief") {
+      if (!engines(env).gemini) return reply({ ok: false, error: "Reading prompts is not switched on yet." }, 503, origin);
+      if ((await walletWords(db, token)) === null) return reply({ ok: false, error: "Your wallet was not found. Please reload the page." }, 401, origin);
+      const text = cleanText(body.text);
+      if (!text) return reply({ ok: false, error: "Please type or paste some text first." }, 400, origin);
+      if (text.length > MAX_TEXT_CHARS) return reply({ ok: false, error: "This prompt is too long for one go. Please split it into parts." }, 413, origin);
+      if (!ownKey && !(await reserveTextCall(db, token))) return reply({ ok: false, error: "Today's limit for this tool is used up. Please try again tomorrow." }, 429, origin);
+      try {
+        return reply({ ok: true, ...(await readBrief(env, text)) }, 200, origin);
+      } catch (error) {
+        console.error("Voice brief failed", classifyFailure(error));
+        if (ownKey) return reply({ ok: false, code: "OWN_KEY", error: `Google did not read your prompt with your key: ${String(error?.message || "").slice(0, 200)}` }, 502, origin);
+        return reply({ ok: false, error: "Could not read your prompt right now." }, 502, origin);
+      }
     }
 
     if (action === "report") {
