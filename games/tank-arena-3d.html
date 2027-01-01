@@ -74,6 +74,8 @@ body.touch .power small{display:none}
 .pop{position:fixed;left:0;top:0;pointer-events:none;font-size:18px;font-weight:900;text-shadow:0 2px 4px #000,0 0 8px #000a;white-space:nowrap}
 .pop.hit{color:#fff}.pop.kill{color:#fde047;font-size:26px}
 #stickHint{left:14px;bottom:250px;font-size:11px;font-weight:800;color:#fff}
+/* Upright phones: the tank fills the middle, so the hint wraps in the left edge beside it. */
+@media(orientation:portrait){#stickHint{width:clamp(82px,25vw,110px);line-height:1.45}}
 #zoomBar{position:fixed;right:10px;top:max(212px,32%);height:min(220px,32vh);width:44px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0;border-radius:22px;border:1px solid #ffffff2e;background:#0b0f1d8c;touch-action:none;cursor:ns-resize;z-index:5}
 #zoomBar b{font-size:17px;line-height:1;text-shadow:0 2px 6px #000a}
 #zoomTrack{position:relative;flex:1;width:6px;margin:8px 0;border-radius:9px;background:#ffffff33}
