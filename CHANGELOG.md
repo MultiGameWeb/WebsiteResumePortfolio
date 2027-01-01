@@ -325,3 +325,7 @@ The old "Rs 1,999, 10,000 replies included" and "Rs 599 per 10,000 replies" are 
 
 ## Text to Voice: several own Gemini keys
 - The owner wallet now sees the key box without `#mykey` (others still need it). Add several keys, or paste a list at once. When a key is out of quota or credits, or not valid, the next one is tried by itself. Keys stay in that browser; the server is unchanged.
+
+## Text to Voice: give a prompt, not only a script
+- When the box holds wishes about the voice as well as the words (voice, tone, accent, age, pace), the AI keeps only the voice-over words, sets the voice controls and passes the delivery wishes to the voice engine; they are never read out. Words the AI wrote or changed are shown for checking before the voice is made. “🪄 Read my prompt” does the same by hand.
+- Server: new `POST /api/voice/brief`; `generate` takes `direction`.
