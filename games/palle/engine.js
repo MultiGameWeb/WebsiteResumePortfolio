@@ -51,7 +51,7 @@ function buttons(list){$('dockL').innerHTML='';$('dockR').innerHTML='';held.clea
  (list||[]).forEach(b=>{const e=document.createElement('button');e.type='button';e.className='act';e.id='act-'+b.id;e.textContent=b.label;e.style.background=b.color;
   const off=()=>{held.delete(b.id);e.classList.remove('on');};
   e.addEventListener('pointerdown',ev=>{ev.preventDefault();held.add(b.id);e.classList.add('on');if(state==='play'&&game.press)game.press(b.id);});
-  ['pointerup','pointercancel','pointerleave'].forEach(n=>e.addEventListener(n,off));
+  ['pointerup','pointercancel','pointerleave'].forEach(n=>e.addEventListener(n,off));e.addEventListener('contextmenu',ev=>ev.preventDefault());
   e.addEventListener('contextmenu',ev=>ev.preventDefault());
   e.addEventListener('click',ev=>{if(ev.detail===0&&state==='play'&&game.press)game.press(b.id);});
   $(b.side==='l'?'dockL':'dockR').appendChild(e);});}
