@@ -1,5 +1,5 @@
 Mela.add({id:'rapido',name:'Rapido Ride',color:'#ffd23f',line:'Pedda roads, signals, traffic police, X Y junctions',
-how:'Junction daggara ◀ leda ▶ okka sari nokku: bandi turn teesukuntundi.\nMadhyalo ◀ ▶ tho lane maarchu.\nSPEED, BRAKE. VENAKKI tho reverse, U TURN tho venakki thippu.\nMap lo neeli line follow avvu. RED signal, police aapithe aagu.\nPachha chotu dhaatithe ekkutaru, yellow dhaatithe digutaru.\n3 sarlu guddithe out.\n(Sontha game. Rapido company tho sambandham ledu.)',
+how:'◀ ▶ pattukunnantha sepu bandi tirugutundi. Saripoyaka vadulu, adhe road meeda sidha avuthundi.\nU turn: ◀ pattukune undu. Chinna tap: lane maarutundi.\nSPEED, BRAKE. VENAKKI tho reverse.\nMap lo neeli line follow avvu. RED signal, police aapithe aagu.\nPachha chotu dhaatithe ekkutaru, yellow dhaatithe digutaru.\n3 sarlu guddithe out.\n(Sontha game. Rapido company tho sambandham ledu.)',
 choices:[{id:'bike',label:'Bike · 1 passenger'},{id:'auto',label:'Auto · 3 passengers'},{id:'car',label:'Car · 4 passengers'}],
 create(api){
  const {clamp,rand}=api,K=Kit,V=K.V,pick=a=>a[Math.floor(Math.random()*a.length)];
@@ -131,63 +131,72 @@ create(api){
  const junctionAt=()=>Object.values(nodes).find(n=>Math.hypot(px-n.x,pz-n.z)<n.reach);
  /* the road we are on, facing the way we face: s along it, o to its right */
  const on={q:start,s:start.trim+6,o:-2.1};
- function locate(){if(!junctionAt()){let best=null,score=1e9;edges.forEach(e=>{const p=project(e,px,pz);if(p.d>e.T.half+4)return;const k=Math.max(0,p.d-e.T.half)*3+p.d*.2+Math.abs(Math.sin(h-e.f.h))*8-(e===on.q.e?1:0);if(k<score){score=k;best=p;}});
+ function locate(){if(held||wait||path||aim!==null){}else if(!junctionAt()){let best=null,score=1e9;edges.forEach(e=>{const p=project(e,px,pz);if(p.d>e.T.half+4)return;const k=Math.max(0,p.d-e.T.half)*3+p.d*.2+Math.abs(Math.sin(h-e.f.h))*8-(e===on.q.e?1:0);if(k<score){score=k;best=p;}});
     if(best){const face=Math.cos(h-best.e.f.h);if(best.e!==on.q.e)on.q=face>=0?best.e.f:best.e.f.rev;else if(Math.cos(h-on.q.h)<-.35)on.q=on.q.rev;}}
   else if(Math.cos(h-on.q.h)<-.8)on.q=on.q.rev;
   const p=project(on.q.e,px,pz),fwd=on.q===on.q.e.f;on.s=fwd?p.s:on.q.len-p.s;on.o=fwd?p.o:-p.o;}
 
  /* steering */
- let jn=null,laneFree=false,turnBack=null,bumped=0,queued=null,path=null,pressed=0,waiting=false;
- function uTurn(){if(turnBack||state.over)return;queued=path=null;const r=clamp(on.o<0?-on.o:3,2.4,7.5);turnBack={h0:h,cx:px+Math.cos(h)*r,cz:pz+Math.sin(h)*r,r,f:0};api.tone(500,800,.2);}
- /* turning at junctions: one press picks the road, the ride drives the curve by itself */
+ let jn=null,laneTo=null,crossing=false,bumped=0,wait=null,path=null,aim=null,held=0,from=0,side=0;
+ /* the roads out of a junction, seen from the way we are on */
  const ahead=()=>{const n=on.q.to;return{n,along:(n.x-px)*Math.sin(on.q.h)-(n.z-pz)*Math.cos(on.q.h)};};
  const exits=n=>n.out.filter(o=>o!==on.q.rev).map(o=>({o,a:wrap(o.h-on.q.h)}));
- function roadOn(n,side){const list=exits(n).filter(q=>q.a*side>.35),next=route&&route.list[1];if(!list.length)return null;
-  return(list.find(q=>q.o===next)||list.sort((a,b)=>Math.abs(Math.abs(a.a)-1.57)-Math.abs(Math.abs(b.a)-1.57))[0]).o;}
- function press(side){if(turnBack||path)return;const{n,along}=ahead();if(along<-5||along>n.reach+28)return;
-  /* the pickup or drop is still ahead on this road: the button is for the lane */
-  if(goal&&on.q.e===goal.e&&tOn(on.q)-on.s>-3)return;
-  const o=roadOn(n,side);if(o){queued={n,o,side};api.tone(600,800,.08);}
-  else if(queued&&queued.side!==side)queued=null;else api.toast('Ikkada '+(side<0?'EDAMA':'KUDI')+' road ledu',1);}
+ const nearNode=()=>Object.values(nodes).find(n=>Math.hypot(px-n.x,pz-n.z)<n.reach+20);
+ /* the button is let go: settle onto whichever road we are now facing */
+ function letGo(){const use=on.q.e.T.use,nearest=use.reduce((m,x,i)=>Math.abs(x-on.o)<Math.abs(use[m]-on.o)?i:m,0);
+  /* a short tap moves one lane across */
+  const slant=()=>{const n2=nearNode();return n2&&n2.out.some(o=>Math.abs(wrap(o.h-on.q.h))>.35&&Math.abs(wrap(o.h-h))<.2);};
+  if(held<.32&&Math.abs(wrap(h-on.q.h))<.8&&!slant()){laneTo=use[clamp(nearest+side,0,use.length-1)];return;}
+  const n=nearNode(),back=wrap(on.q.h+Math.PI);let best={h:on.q.h,o:null},gap=Math.abs(wrap(on.q.h-h));
+  const offer=(angle,o)=>{const g=Math.abs(wrap(angle-h));if(g<gap){gap=g;best={h:angle,o};}};offer(back,null);
+  if(n)n.out.forEach(o=>{if(Math.abs(wrap(o.h-on.q.h))>.3&&Math.abs(wrap(o.h-back))>.3)offer(o.h,o);});
+  if(!best.o){aim=best.h;const turned=Math.abs(wrap(best.h-from))>2;crossing=turned;laneTo=turned?null:use[nearest];return;}
+  laneTo=null;
+  cruise=Math.max(cruise,7);const o=best.o,far=(px-n.x)*Math.sin(o.h)-(pz-n.z)*Math.cos(o.h);
+  /* turned early: drive up to the junction first */
+  if(Math.hypot(px-n.x,pz-n.z)>n.reach&&ahead().n===n&&ahead().along>0){wait={n,o,side:Math.sign(wrap(o.h-on.q.h))};aim=on.q.h;return;}
+  if(far>n.reach){aim=o.h;return;}
+  path=curve(n,o);}
  function curve(n,o){const T=o.e.T,p1=pos(o,n.reach+3,T.use[T.home]),d=Math.hypot(p1.x-px,p1.z-pz),k=d*.45,a=dirOf(h),b=dirOf(o.h);
   const c={x:[px,px+a.x*k,p1.x-b.x*k,p1.x],z:[pz,pz+a.z*k,p1.z-b.z*k,p1.z],u:0};let len=0,last=[px,pz];
   for(let i=1;i<=16;i++){const q=bez(c,i/16);len+=Math.hypot(q[0]-last[0],q[1]-last[1]);last=q;}c.len=Math.max(4,len);return c;}
  function bez(c,u){const m=1-u,w=[m*m*m,3*m*m*u,3*m*u*u,u*u*u];return[w[0]*c.x[0]+w[1]*c.x[1]+w[2]*c.x[2]+w[3]*c.x[3],w[0]*c.z[0]+w[1]*c.z[1]+w[2]*c.z[2]+w[3]*c.z[3]];}
  function move(dt){
   const down=(a,b)=>api.held.has(a)||api.held.has(b),left=down('left','ArrowLeft'),right=down('right','ArrowRight'),gas=down('gas','ArrowUp'),brake=down('brake','ArrowDown'),back=down('rev','KeyR'),turn=(right?1:0)-(left?1:0);
-  if(turnBack){const t=turnBack;t.f=Math.min(Math.PI,t.f+7*dt/t.r);h=wrap(t.h0+t.f);px=t.cx-Math.cos(h)*t.r;pz=t.cz-Math.sin(h)*t.r;v=7;
-    if(t.f>=Math.PI){turnBack=null;laneFree=false;v=cruise=Math.min(before,7);}return;}
-  if(turn&&turn!==pressed)press(turn);pressed=turn;
+  if(turn){if(!held)from=h;side=turn;held+=dt;wait=path=aim=null;}else if(held){letGo();held=0;}
   if(brake&&!braking)before=Math.max(10,cruise);braking=brake;
-  waiting=false;
-  if(back){queued=path=null;cruise=0;v=v>.3?Math.max(0,v-26*dt):Math.max(-6,v-6*dt);}
+  if(back){wait=path=null;cruise=0;v=v>.3?Math.max(0,v-26*dt):Math.max(-6,v-6*dt);}
   else if(v<-.01)v=Math.min(0,v+18*dt);
   else{if(brake)cruise=Math.max(0,Math.min(cruise,v)-24*dt);else if(gas)cruise=Math.min(top(),cruise+9*dt);
-   let limit=top()*(TYPES[road].slow||1);if(queued||path)limit=Math.min(limit,11);else if(turn)limit=Math.min(limit,15);
+   const turning=held>.25;let limit=top()*(TYPES[road].slow||1);if(turning)limit=Math.min(limit,6);else if(held||wait||path)limit=Math.min(limit,12);
    /* where the road ends we wait for a choice */
-   const{n,along}=ahead();if(!queued&&!path&&n.out.length>2&&along<45&&along>-6&&!exits(n).some(q=>Math.abs(q.a)<.9)){limit=Math.min(limit,Math.max(0,(along-2)*.9));waiting=true;}
-   const want=Math.min(cruise,limit),rate=want<v?26:11;v+=clamp(want-v,-rate*dt,rate*dt);}
-  const near=junctionAt();if(!near){if(jn)laneFree=false;jn=null;}else if(near!==jn)jn=near;
-  if(!path){
-   if(queued&&jn===queued.n&&v>.5){path=curve(jn,queued.o);queued=null;}
-   else if(queued&&!jn&&on.q.to!==queued.n)queued=null;
-   /* a plain bend is followed without pressing anything */
-   else if(!queued&&jn&&jn===on.q.to&&jn.out.length===2&&v>.5){const q=exits(jn)[0];if(q&&Math.abs(q.a)>=.35&&ahead().along>-5)path=curve(jn,q.o);}}
+   const{n,along}=ahead();if(!held&&!wait&&!path&&n.out.length>2&&along<45&&along>-6&&!exits(n).some(q=>Math.abs(q.a)<.9)){limit=Math.min(limit,Math.max(0,(along-2)*.9));}
+   let want=Math.min(cruise,limit);if(turning&&!brake)want=Math.max(want,4.5);
+   const rate=want<v?(turning?40:26):11;v+=clamp(want-v,-rate*dt,rate*dt);}
+  const near=junctionAt();if(!near){if(jn)laneTo=null;jn=null;}else if(near!==jn)jn=near;
+  if(!held&&!path){
+   if(wait&&(jn===wait.n||(ahead().n===wait.n&&ahead().along<=wait.n.reach*.6))&&v>.5){path=curve(wait.n,wait.o);wait=null;aim=null;}
+   else if(wait&&!jn&&on.q.to!==wait.n)wait=null;
+   /* with no road straight on, a slanting road or a plain bend is followed without pressing anything */
+   else if(!wait&&aim===null&&jn&&jn===on.q.to&&v>.5&&ahead().along>-5){const list=exits(jn);if(!list.some(q=>Math.abs(q.a)<.35)){const q=list.sort((a,b)=>Math.abs(a.a)-Math.abs(b.a))[0];if(q&&(Math.abs(q.a)<.9||jn.out.length===2))path=curve(jn,q.o);}}}
   if(path){if(v>0){path.u=Math.min(1,path.u+v*dt/path.len);const q=bez(path,path.u),dx=q[0]-px,dz=q[1]-pz;if(Math.hypot(dx,dz)>.001)h=Math.atan2(dx,-dz);px=q[0];pz=q[1];moved+=v*dt;
-     if(path.u>=1){path=null;laneFree=false;}}return;}
-  if(turn&&!queued){const rate=clamp(1.8-Math.max(0,Math.abs(v)-8)*.04,1.1,1.8)*clamp(Math.abs(v)/3.5,0,1),was=wrap(h-on.q.h);let now=was+turn*rate*dt*Math.sign(v);
-   /* between junctions the buttons steer across the lanes, never into the houses */
-   if(Math.abs(now)>.55&&Math.abs(now)>Math.abs(was))now=Math.sign(now)*Math.max(.55,Math.abs(was));h=wrap(on.q.h+now);laneFree=true;}
+     if(path.u>=1){path=null;laneTo=null;}}return;}
+  /* the ride turns for as long as the button is held */
+  if(turn)h=wrap(h+turn*1.9*dt*(v<-.2?-1:1));
+  else if(aim!==null){const a=wrap(aim-h);h=wrap(h+a*Math.min(1,5*dt));if(Math.abs(a)<.02)aim=null;}
   else if(Math.abs(v)>.8){
-   if(jn){let best=null;jn.out.forEach(o=>{const a=wrap(o.h-h);if(best===null||Math.abs(a)<Math.abs(best))best=a;});if(Math.abs(best)<.9)h=wrap(h+best*Math.min(1,3*dt));}
-   else{const a=wrap(on.q.h-h);if(Math.abs(a)<.8){h=wrap(h+a*Math.min(1,2.8*dt));const use=on.q.e.T.use,to=laneFree?use.reduce((m,x)=>Math.abs(x-on.o)<Math.abs(m-on.o)?x:m,use[0]):use[on.q.e.T.home];
-     const by=clamp(to-on.o,-2*dt,2*dt)*Math.min(1,Math.abs(v)/6);px+=Math.cos(on.q.h)*by;pz+=Math.sin(on.q.h)*by;}}}
+   if(jn){let best=null;jn.out.forEach(o=>{const a=wrap(o.h-h);if(best===null||Math.abs(a)<Math.abs(best))best=a;});if(Math.abs(best)<.35)h=wrap(h+best*Math.min(1,3*dt));}
+   else{const a=wrap(on.q.h-h);if(Math.abs(a)<.8){const T=on.q.e.T,to=laneTo===null?T.use[T.home]:laneTo,steer=clamp((to-on.o)*.16,-.65,.65)*Math.sign(v);
+     h=wrap(h+wrap(on.q.h+steer-h)*Math.min(1,4*dt));
+     /* just after a U turn: swing straight back to our side of the road */
+     if(crossing&&v>1&&Math.cos(h-on.q.h)>.5){const by=-Math.min(10*dt,Math.max(0,on.o-to));px+=Math.cos(on.q.h)*by;pz+=Math.sin(on.q.h)*by;}}
+    else aim=Math.abs(a)<1.57?on.q.h:wrap(on.q.h+Math.PI);}}
   const was=project(on.q.e,px,pz).o;px+=Math.sin(h)*v*dt;pz-=Math.cos(h)*v*dt;moved+=Math.abs(v)*dt;
   /* the divider of a double road */
-  const e=on.q.e;if(e.type==='double'){const p=project(e,px,pz);if(p.s>e.f.trim+1&&p.s<e.len-e.f.rev.trim-1&&Math.abs(p.o)<1.6&&Math.abs(was)>=1.6){const by=Math.sign(was)*1.6-p.o;px+=Math.cos(e.f.h)*by;pz+=Math.sin(e.f.h)*by;}}
+  const e=on.q.e;if(crossing&&Math.cos(h-on.q.h)>.5&&on.o<-1.6)crossing=false;if(e.type==='double'&&!turn&&!crossing){const p=project(e,px,pz);if(p.s>e.f.trim+1&&p.s<e.len-e.f.rev.trim-1&&Math.abs(p.o)<1.6&&Math.abs(was)>=1.6){const by=Math.sign(was)*1.6-p.o;px+=Math.cos(e.f.h)*by;pz+=Math.sin(e.f.h)*by;}}
   /* houses stay out of reach: we stop at the edge of the footpath */
   if(!Object.values(nodes).some(n=>Math.hypot(px-n.x,pz-n.z)<n.open)){let best=null,over=1e9;edges.forEach(q=>{const p=project(q,px,pz),k=p.d-(q.T.half+2);if(k<over){over=k;best=p;}});
-   if(over>0){px+=(best.x-px)/best.d*over;pz+=(best.z-pz)/best.d*over;if(Math.abs(Math.sin(h-best.e.f.h))>.5){v*=Math.max(0,1-5*dt);cruise=Math.min(cruise,5);if(bumped<clock){bumped=clock+2.5;api.toast('Footpath! Tippu, leda VENAKKI',1.2);api.tone(120,80,.15,'square',.12);}}}}}
+   if(over>0){px+=(best.x-px)/best.d*over;pz+=(best.z-pz)/best.d*over;if(!turn&&aim===null&&Math.abs(Math.sin(h-best.e.f.h))>.5){v*=Math.max(0,1-5*dt);cruise=Math.min(cruise,5);if(bumped<clock){bumped=clock+2.5;api.toast('Footpath! Tippu, leda VENAKKI',1.2);api.tone(120,80,.15,'square',.12);}}}}}
 
  /* traffic: everyone drives the same roads */
  const traffic=[];
@@ -220,10 +229,9 @@ create(api){
  /* the trip */
  const PLACES=['BUS STAND','GUDI','MARKET','SCHOOL','HOSPITAL','CINEMA HALL','RAILWAY STATION'];
  const state={over:false};
- let score=0,lives=3,before=10,braking=false,shown=1,safe=0,penalty=false,tick=0,fined=0,trips=0,road='main',moved=0,goal=null,route=null,routeAge=0,expect=null,marker=null,timeLeft=null,flash=null,wasStopped=false,lastGap=null,lastRoad=on.q;
+ let score=0,lives=3,before=10,braking=false,shown=1,safe=0,penalty=false,tick=0,fined=0,trips=0,road='main',moved=0,goal=null,route=null,routeAge=0,expect=null,marker=null,timeLeft=null,wasStopped=false,lastGap=null,lastRoad=on.q;
  const level=()=>1+Math.floor(clock/45)+Math.floor(trips/3);
  const top=()=>Math.min(30,19+(level()-1)*2.5);
- function say(text,color,t){flash={text,color,t};}
  const tOn=q=>q===goal.e.f?goal.t:goal.e.len-goal.t;
  const isTurn=rel=>Math.abs(rel)>.45;
  const arrow=rel=>Math.abs(rel)<1.15?(rel<0?'↖':'↗'):(rel<0?'⬅':'➡');
@@ -257,38 +265,26 @@ create(api){
   if(goal.kind==='pick'){riders.forEach(r=>{r.visible=true;});let p=pick(PLACES);if(p===goal.place)p='GUDI';setGoal('drop',p);api.toast(p+' ki vellali!',1.5);}
   else{riders.forEach(r=>{r.visible=false;});trips++;const base=R.fare+level()*10,late=timeLeft<0,f=late?Math.max(10,base-Math.round(-timeLeft)*4):base+Math.round(timeLeft)*2;score+=f;
    if(bye)world.remove(bye);bye=K.copy(crowd);const p=pos(on.q,tOn(on.q),-(goal.e.T.half+1.1));bye.position.set(p.x,0,p.z);bye.rotation.y=-on.q.h;bye.children.forEach(k=>{k.visible=true;});world.add(bye);byeTime=5;
-   api.toast('+₹'+f+(late?'  ★★★':'  ★★★★★'),1.4);say(late?'Late ayyindi! Fare taggindi':'Time ki dimpav!',late?'#b3261e':'#14623f',2.2);api.cheer();penalty=false;fined=0;setGoal('pick',goal.place);}}
+   api.toast('+₹'+f+(late?'  ★★★':'  ★★★★★'),1.4);api.cheer();penalty=false;fined=0;setGoal('pick',goal.place);}}
 
- /* screen pieces: the map, the direction banner, U turn and reverse */
+ /* screen pieces: the map and reverse */
  function el(tag,id){const e=document.createElement(tag);e.className='gameui';e.id=id;document.body.appendChild(e);return e;}
  el('style','r-style').textContent=`
   .act{width:clamp(68px,20.5vw,90px);height:clamp(68px,20.5vw,90px);font-size:17px}
+  #toast{top:calc(12px + env(safe-area-inset-top));left:104px;right:96px;font-size:17px;line-height:1.25;text-shadow:0 2px 5px rgba(0,0,0,.85)}
   .dock{gap:6px}#dockL{left:8px}#dockR{right:8px}
   #act-left,#act-right{font-size:34px}
   #r-map{position:fixed;left:10px;top:calc(56px + env(safe-area-inset-top));width:128px;height:128px;border-radius:14px;border:3px solid #fff7e6;box-shadow:0 4px 12px rgba(0,0,0,.4);z-index:1;pointer-events:none}
-  #r-nav{position:fixed;left:50%;transform:translateX(-50%);top:calc(196px + env(safe-area-inset-top));max-width:94vw;width:max-content;text-align:center;font:800 17px/1.3 'Baloo Tammudu 2',system-ui,sans-serif;color:#fff;background:#14623f;border-radius:12px;padding:5px 14px;z-index:1;pointer-events:none}
   #r-extra{position:fixed;right:8px;bottom:calc(16px + clamp(68px,20.5vw,90px) + 10px + env(safe-area-inset-bottom));display:flex;gap:6px;z-index:1}
   #r-extra button{width:clamp(68px,20.5vw,90px);height:54px;border-radius:16px;border:3px solid #fff7e6;background:rgba(28,20,70,.92);color:#fff7e6;font:800 14px/1.1 'Baloo Tammudu 2',system-ui,sans-serif;white-space:nowrap;padding:0;touch-action:none}
   #r-extra button.on{background:#ffb000;color:#1c1446}
-  @media (max-height:520px){#r-map{width:96px;height:96px}#r-nav{top:calc(8px + env(safe-area-inset-top));font-size:14px}.act{width:64px;height:64px}#r-extra{bottom:calc(88px + env(safe-area-inset-bottom))}#r-extra button{height:44px}}
+  @media (max-height:520px){#r-map{width:96px;height:96px}.act{width:64px;height:64px}#r-extra{bottom:calc(88px + env(safe-area-inset-bottom))}#r-extra button{height:44px}}
   .screen:not([hidden]) ~ .gameui{visibility:hidden}`;
- const map=el('canvas','r-map'),nav=el('div','r-nav'),extra=el('div','r-extra');map.width=map.height=256;const mg=map.getContext('2d');
+ const map=el('canvas','r-map'),extra=el('div','r-extra');map.width=map.height=256;const mg=map.getContext('2d');
  const button=(id,text)=>{const b=document.createElement('button');b.type='button';b.id=id;b.textContent=text;extra.appendChild(b);b.addEventListener('contextmenu',e=>e.preventDefault());return b;};
- button('r-uturn','↩ U TURN').addEventListener('pointerdown',e=>{e.preventDefault();uTurn();});
  const revB=button('r-rev','⬇ VENAKKI'),revOff=()=>{api.held.delete('rev');revB.classList.remove('on');};
  revB.addEventListener('pointerdown',e=>{e.preventDefault();api.held.add('rev');revB.classList.add('on');});['pointerup','pointercancel','pointerleave'].forEach(n=>revB.addEventListener(n,revOff));
- const showUi=on2=>[map,nav,extra].forEach(e=>{e.style.display=on2?'':'none';});showUi(false);
- function banner(){let text='',color='#14623f';const q=on.q,L=light(q.to,q.rev),rem=q.len-q.rev.trim-on.s,ah=goalAhead();
-  if(L&&L.s!=='green'&&rem<60&&rem>-1){text=q.to.police?'👮 Constable: AAGU · '+Math.ceil(L.left)+'s':(L.s==='amber'?'● AMBER · neemmadi':'● RED SIGNAL '+Math.ceil(L.left)+'s · BRAKE');color=L.s==='amber'?'#9a6b00':'#b3261e';}
-  else if(queued||path){const side=queued?queued.side:0;text=side?arrow(wrap(queued.o.h-q.h))+' '+(side<0?'EDAMA':'KUDI')+' turn ready':'Tirugutunnav...';color='#3a2f86';}
-  else if(waiting){const e=exits(q.to);text='Road aipoyindi: '+[e.some(x=>x.a<-.35)?'◀ EDAMA':'',e.some(x=>x.a>.35)?'KUDI ▶':''].filter(Boolean).join(' / ')+' nokku';color='#9a6b00';}
-  else if(flash){text=flash.text;color=flash.color;}
-  else if(route.back){text='↩ Venaka undi: U TURN nokku';color='#9a6b00';}
-  else if(ah!==null&&ah<80&&ah>-2){const side=goal.e.T.lanes.length>1?(goal.lane?'EDAMA CHIVARA':'MADHYA DAGGARA'):'EDAMA';text=(goal.kind==='pick'?'Ekkinchu':goal.place)+': '+side+' lane · '+Math.max(0,Math.round(ah))+' m';color=goal.kind==='pick'?'#14623f':'#9a6b00';}
-  else{let from=route.list[0],m=rem,hit=null;for(const r of route.list.slice(1)){const a=wrap(r.h-from.h);if(isTurn(a)){hit={a,m,n:from.to};break;}m+=r.len;from=r;}
-   if(hit){const way=arrow(hit.a)+' '+(hit.a<0?'EDAMA':'KUDI');text=hit.m<28&&hit.n===q.to?(hit.a<0?'◀ nokku! ':'▶ nokku! ')+way:way+' · '+Math.round(hit.m)+' m · '+junctionName(hit.n);}
-   else text='⬆ SIDHA vellu · '+Math.max(0,Math.round(route.dist))+' m';}
-  if(nav.textContent!==text)nav.textContent=text;nav.style.background=color;}
+ const showUi=on2=>[map,extra].forEach(e=>{e.style.display=on2?'':'none';});showUi(false);
  function drawMap(){const p=riderPose(),k=256/250,cx=128,cy=172;
   mg.fillStyle='#d8e6c8';mg.fillRect(0,0,256,256);mg.save();mg.translate(cx,cy);mg.rotate(-camYaw);mg.scale(k,k);mg.translate(-p.x,-p.z);mg.lineCap='round';mg.lineJoin='round';
   edges.forEach(e=>{mg.strokeStyle=e.type==='mud'?'#b98a5e':e.type==='single'?'#8b8894':'#5d5a68';mg.lineWidth=e.T.half*1.3;mg.beginPath();mg.moveTo(e.f.from.x,e.f.from.z);mg.lineTo(e.f.to.x,e.f.to.z);mg.stroke();});
@@ -301,7 +297,7 @@ create(api){
  const money=()=>(score<0?'-₹':'₹')+Math.abs(Math.round(score));
  function hud(){api.score(money());api.$('score').style.color=penalty||score<0?'#ff6b7a':'';
   api.info('Level '+level()+' · '+'♥'.repeat(Math.max(0,lives))+'\n'+TYPES[road].name+' · '+(v<-.2?'R ':'')+Math.round(Math.abs(v)*2.7)+' km/h\n📍 '+Math.max(0,Math.round(route.dist))+' m'+(timeLeft===null?'':timeLeft>=0?' · ⏱ '+Math.ceil(timeLeft)+'s':' · LATE '+Math.ceil(-timeLeft)+'s')+(penalty?'\nDROP miss! -₹'+Math.round(fined):''));
-  banner();drawMap();}
+  drawMap();}
 
  /* orange indicators on the back of our ride */
  const blinkMat=new THREE.MeshBasicMaterial({color:0xff9a00}),blinkGeo=new THREE.SphereGeometry(.13,10,8);let blinkers=[];
@@ -323,14 +319,14 @@ create(api){
  /* follow what the rider does: stop lines, junction turns, and whether the route is being kept */
  function watch(){const q=on.q;
   if(q!==lastRoad){if(expect){const ok=q.e===lastRoad.e?expect.back:q===expect.next;
-     if(ok){say('✔ Good! Map direction lo vellutunnav','#14623f',1.8);api.tone(700,1000,.15);}else if(q.e===lastRoad.e||expect.next){say('✖ Wrong route! Time ekkuva padutundi','#b3261e',2.6);api.tone(220,140,.35,'square',.15);}}
+     if(ok){api.tone(700,1000,.15);}else if(q.e===lastRoad.e||expect.next){api.tone(220,140,.35,'square',.15);}}
    lastRoad=q;lastGap=null;goal.prev=null;replan();expect=null;}
   const inside=junctionAt();
   if(!inside){const n=route.list.length;expect={back:route.back,next:!route.back&&n>1?route.list[1]:null};}
   const L=light(q.to,q.rev),gap=q.len-q.rev.trim-3.8-R.len-on.s;
   if(L&&lastGap!==null&&lastGap>0&&gap<=0&&L.s==='red'&&L.left>.4&&v>2){const cop=q.to.police;score-=cop?50:25;api.toast(cop?'Constable: Aagandi! -₹50':'Red signal! -₹25',1.5);api.tone(cop?1400:200,cop?1400:100,.45,'square',.14);}
   lastGap=gap;
-  const stopped=L&&L.s!=='green'&&gap<14&&gap>-3;if(wasStopped&&!stopped&&L&&Math.abs(v)<9&&cruise<6){cruise=before;say(q.to.police?'👮 Constable: VELLU':'GREEN! Vellu','#14623f',1.2);api.tone(600,900,.2);}wasStopped=!!stopped;}
+  const stopped=L&&L.s!=='green'&&gap<14&&gap>-3;if(wasStopped&&!stopped&&L&&Math.abs(v)<9&&cruise<6){cruise=before;api.tone(600,900,.2);}wasStopped=!!stopped;}
 
  /* start: passengers wait just ahead */
  fitBlinkers();goal={kind:'pick',e:start.e,t:start===start.e.f?on.s+40:start.len-on.s-40,lane:0,place:'',prev:null};replan();makeMarker();world.add(crowd);seat();frame();
@@ -351,7 +347,9 @@ create(api){
    if(c.path){c.u+=c.v*dt;if(c.u>=c.path.len){const q=c.path;c.d=q.out;c.s=q.endS+(c.u-q.len);c.off=q.endOff;c.path=null;c.next=nextOf(c.d);}}
    else{c.s+=c.v*dt;if(c.s>=c.d.len-c.d.rev.trim-1){const n=c.next,li=Math.floor(Math.random()*n.e.T.lanes.length);c.lane=li;c.path=makePath(c.d,c.s,c.off,n,n.trim+1,-n.e.T.lanes[li]);c.u=0;}}
    const p=c.path?along(c.path,c.u):{...pos(c.d,c.s,c.off),h:c.d.h};c.x=p.x;c.z=p.z;c.h=p.h;c.mesh.position.set(p.x,0,p.z);c.mesh.rotation.y=-p.h;K.spin(c.mesh,c.v*dt);
-   const far=Math.hypot(p.x-me0.x,p.z-me0.z);c.mesh.visible=far<125;if(far>170||(c.still>14&&far>30)){world.remove(c.mesh);traffic.splice(i,1);}}}
+   const far=Math.hypot(p.x-me0.x,p.z-me0.z);c.mesh.visible=far<125;/* nose to nose with us and neither can move: it gets out of the way */
+   const red=!c.path&&light(c.d.to,c.d.rev),q2=rel(me0,me0.h,c),stuck=c.still>6&&Math.abs(v)<1&&!(red&&red.s!=='green')&&q2.f>0&&q2.f<R.len+c.len+8&&Math.abs(q2.r)<R.half+c.half+1.5;
+   if(stuck||far>170||(c.still>14&&far>30)){world.remove(c.mesh);traffic.splice(i,1);}}}
 
  function moveWalkers(dt){const me0=riderPose();walkers.forEach(w=>{const q=w.d,T=q.e.T,edge=T.half+1.4;let h,moving=true;
    if(w.cross){w.k+=dt*2.2/(edge*2);const p=pos(q,w.s,w.side*edge*(1-2*w.k));w.x=p.x;w.z=p.z;h=q.h+(w.side>0?-1:1)*Math.PI/2;if(w.k>=1){w.cross=false;w.side=-w.side;w.k=0;w.wait=8;}}
@@ -368,13 +366,18 @@ create(api){
  function moveBeasts(dt){const me0=riderPose();if(beasts.length<Math.min(5,2+(level()>>1))&&Math.random()<dt*.8)spawnBeast();
   for(let i=beasts.length-1;i>=0;i--){const a=beasts[i],T=a.d.e.T;
    const n=rel(me0,me0.h,a),ahead=n.f*(v<0?-1:1)>0&&n.f*(v<0?-1:1)<R.len+a.len+1&&Math.abs(n.r)<R.half+a.half+.3;
-   if(!(ahead&&Math.abs(v)<5))a.off+=a.dir*a.v*dt;const p=pos(a.d,a.s,a.off);a.x=p.x;a.z=p.z;a.g.position.set(p.x,0,p.z);K.walk(a.b,clock*(5+a.v*2.4)+i,.45);
+   /* it waits a little for a stopped ride, then walks on */
+   const pause=ahead&&Math.abs(v)<5;a.held=pause?(a.held||0)+dt:0;if(!pause||a.held>2.5)a.off+=a.dir*a.v*dt;const p=pos(a.d,a.s,a.off);a.x=p.x;a.z=p.z;a.g.position.set(p.x,0,p.z);K.walk(a.b,clock*(5+a.v*2.4)+i,.45);
    if(!a.done&&Math.abs(v)>=5&&Math.abs(n.f)<R.len+a.len&&Math.abs(n.r)<R.half+a.half-.1&&safe<=0){a.done=true;lives--;safe=1.8;v=0;cruise=0;api.toast(a.cry,1);api.tone(150,60,.35,'sawtooth',.2);}
    if(a.off*a.dir>T.half+2.5||Math.hypot(a.x-me0.x,a.z-me0.z)>160){world.remove(a.g);beasts.splice(i,1);}}}
 
  function knocks(){const me0=riderPose();
   if(safe<=0)for(const c of traffic){const n=rel(me0,me0.h,c),across=Math.abs(Math.sin(c.h-me0.h))>.7,f=across?c.half:c.len,w=across?c.len:c.half;
-   if(Math.abs(n.f)<f+R.len-.15&&Math.abs(n.r)<w+R.half-.15){lives--;safe=2.2;v=0;cruise=0;turnBack=null;world.remove(c.mesh);traffic.splice(traffic.indexOf(c),1);api.toast('Dhamm!',1);api.tone(150,60,.35,'sawtooth',.2);break;}}
+   if(Math.abs(n.f)<f+R.len-.15&&Math.abs(n.r)<w+R.half-.15){lives--;safe=2.2;v=0;cruise=0;/* the pile-up clears and we start again in our own lane */
+     for(let i=traffic.length-1;i>=0;i--){const t=traffic[i];if(t===c||Math.hypot(t.x-me0.x,t.z-me0.z)<16){world.remove(t.mesh);traffic.splice(i,1);}}
+     wait=path=aim=laneTo=null;crossing=false;
+     if(!junctionAt()){const T=on.q.e.T,by=T.use[T.home]-on.o;px+=Math.cos(on.q.h)*by;pz+=Math.sin(on.q.h)*by;h=on.q.h;}
+     api.toast('Dhamm!',1);api.tone(150,60,.35,'sawtooth',.2);break;}}
   traps.forEach(t=>{const n=rel(me0,me0.h,t);if(t.used<clock&&Math.abs(v)>12&&Math.abs(n.f)<t.len+R.len*.5&&Math.abs(n.r)<t.half){t.used=clock+3;score-=t.hole?5:10;v*=.5;cruise=Math.min(cruise,Math.abs(v)+2);api.toast(t.hole?'Gunta! -₹5':'Jerk! -₹10',.9);api.tone(120,70,.2,'square',.2);}});}
 
  return{scene,camera,
@@ -382,29 +385,28 @@ create(api){
   resize(){api.fit(camera,55,50);},
   start(){showUi(true);hud();api.toast('SPEED nokki bayaluderu!',1.8);},
   buttons:[{id:'left',label:'◀',color:'#3a2f86',side:'l'},{id:'right',label:'▶',color:'#3a2f86',side:'l'},{id:'brake',label:'BRAKE',color:'#e8245f',side:'r'},{id:'gas',label:'SPEED',color:'#14936a',side:'r'}],
-  key(c){if(c==='KeyU')uTurn();},
-  nodes,edges,traffic,walkers,beasts,light,pose:riderPose,rel,uTurn,teleport(q,at){const p=pos(q,at,q.e.T.use[q.e.T.home]);px=p.x;pz=p.z;h=camYaw=q.h;on.q=q;on.s=at;lastRoad=q;v=cruise=0;queued=path=turnBack=null;jn=null;replan();locate();},
-  get on(){return{q:on.q,s:on.s,o:on.o};},get route(){return route;},get inJunction(){return junctionAt()||null;},get turningBack(){return!!turnBack;},get queued(){return queued&&queued.o;},get turning(){return!!path;},press,
+  nodes,edges,traffic,walkers,beasts,light,pose:riderPose,rel,teleport(q,at){const p=pos(q,at,q.e.T.use[q.e.T.home]);px=p.x;pz=p.z;h=camYaw=q.h;on.q=q;on.s=at;lastRoad=q;v=cruise=0;wait=path=aim=laneTo=null;held=0;crossing=false;jn=null;replan();locate();},
+  get on(){return{q:on.q,s:on.s,o:on.o};},get route(){return route;},get inJunction(){return junctionAt()||null;},get waitingTurn(){return wait&&wait.o;},get turning(){return!!path;},get holding(){return held;},
   get goal(){return{kind:goal.kind,e:goal.e,t:goal.t,off:-goal.e.T.lanes[goal.lane],ahead:goalAhead(),same:on.q.e===goal.e,dist:route.dist,place:goal.place};},
   get speed(){return v;},get score(){return score;},get penalty(){return penalty;},get lives(){return lives;},get level(){return level();},get road(){return road;},get trips(){return trips;},get timeLeft(){return timeLeft;},get aboard(){return riders.filter(r=>r.visible).length;},
   update(dt){
-   clock+=dt;if(safe>0)safe-=dt;if(flash&&(flash.t-=dt)<=0)flash=null;if(timeLeft!==null)timeLeft-=dt;
+   clock+=dt;if(safe>0)safe-=dt;if(timeLeft!==null)timeLeft-=dt;
    if(bye&&(byeTime-=dt)<=0){world.remove(bye);bye=null;}
    const lv=level();if(lv>shown){shown=lv;api.toast('Level '+lv+'! Traffic perigindi',1.6);api.tone(500,1000,.3);}
    move(dt);locate();if((routeAge+=dt)>.25)replan();watch();
-   const now=on.q.e.type;if(now!==road){road=now;api.toast(TYPES[road].name,1);}
+   const now=on.q.e.type;road=now;
    /* the camera swings round a little after the ride does, so a turn is seen as a turn */
-   camYaw=wrap(camYaw+wrap(h-camYaw)*Math.min(1,dt*(turnBack?4:3)));
+   camYaw=wrap(camYaw+wrap(h-camYaw)*Math.min(1,dt*3));
    moveTraffic(dt);moveWalkers(dt);moveBeasts(dt);knocks();
    me.visible=safe<=0||Math.floor(clock*12)%2===0;K.spin(me.userData.v,v*dt);
-   const steer=turnBack?1:queued?queued.side:(api.held.has('right')||api.held.has('ArrowRight')?1:0)-(api.held.has('left')||api.held.has('ArrowLeft')?1:0);
+   const steer=wait?wait.side:(api.held.has('right')||api.held.has('ArrowRight')?1:0)-(api.held.has('left')||api.held.has('ArrowLeft')?1:0);
    lean+=(steer*Math.min(1,Math.abs(v)/10)-lean)*Math.min(1,dt*6);
    blinkers.forEach((m,i)=>{m.visible=steer===(i?1:-1)&&Math.floor(clock*5)%2===0;});
    /* the next pickup or drop */
    if(on.q.e===goal.e){const ah=tOn(on.q)-on.s;
     if(Math.abs(ah)<5.2&&Math.abs(on.o+goal.e.T.lanes[goal.lane])<2.7)arrive();
     else if(ah<-7&&goal.prev!==null&&goal.prev>=-7){api.tone(300,120,.3,'sawtooth',.15);goal.prev=ah;
-     if(goal.kind==='drop'){if(!penalty){penalty=true;tick=0;}api.toast(goal.place+' daatipoyav!',1.4);}else api.toast('Daatipoyav! U TURN nokku',1.4);replan();}
+     if(goal.kind==='drop'){if(!penalty){penalty=true;tick=0;}api.toast(goal.place+' daatipoyav!',1.4);}else api.toast('Daatipoyav! U turn teesuko',1.4);replan();}
     else goal.prev=ah;}
    else goal.prev=null;
    seat();
