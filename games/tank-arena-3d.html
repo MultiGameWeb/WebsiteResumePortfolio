@@ -142,7 +142,7 @@ body.touch .power small{display:none}
     <div class="lbl">DIFFICULTY</div><div class="row" id="diffRow"></div>
     <div class="lbl">VIEW</div><div class="row" id="viewRow"></div>
     <button class="go" id="startBtn" type="button">💥 START BATTLE</button>
-    <p class="help">3D view: ↑/W forward · ↓/S back · ←→/AD turn. Top view: the keys move the tank that way. Mouse aims · click or Space fires · right-drag or Q/E looks around · + − or the wheel zooms · C changes view (3D, soldier, top) · N full map (or tap the radar) · P pause · M sound<br>Phone: push the round stick on the left to drive. Swipe on the right to aim, then press FIRE (you can also drag your finger while holding FIRE). Red arrows show where attackers are. Slide the side bar up to zoom in, down to zoom out.<br>Auto run: drag the stick far up onto 🔒 (or tap 🔒, or press R) to keep driving. Swipe on the right to drive where you look, or push the stick left and right. Dragging FIRE aims without turning. Pull back or tap 🔒 to stop.<br>Powers: 💣 big bomb (B) · ⚡ super speed (F) · 🛡️ shield (G). Destroy tanks to earn more.<br>Dark, wide rivers are deep: cross them on the bridges. Hills stop shells.</p>
+    <p class="help">3D view: ↑/W forward · ↓/S back · ←→/AD turn. Top view: the keys move the tank that way. Mouse aims · click or Space fires · right-drag or Q/E looks around · + − or the wheel zooms · C changes view (3D, soldier, top) · N full map (or tap the radar) · P pause · M sound<br>Phone: push the round stick on the left to drive. Swipe on the right to aim, then press FIRE (you can also drag your finger while holding FIRE). The gun stays where you point it while the tank turns. Red arrows show where attackers are. Slide the side bar up to zoom in, down to zoom out.<br>Auto run: drag the stick far up onto 🔒 (or tap 🔒, or press R) to keep driving, and steer with the stick or the turn keys. On a computer, looking around also steers. Pull back or tap 🔒 to stop.<br>Powers: 💣 big bomb (B) · ⚡ super speed (F) · 🛡️ shield (G). Destroy tanks to earn more.<br>Dark, wide rivers are deep: cross them on the bridges. Hills stop shells.</p>
   </div>
 </div>
 
@@ -1492,8 +1492,10 @@ let aimDir=null,aimId=null,aimMoved=false;
 const aimStart={x:0,y:0};
 // Aiming with the keys or a finger, not a mouse pointer.
 const manualAim=()=>!mouseAim;
+// Playing by touch, the gun and the view stay where they were swiped, however the tank turns.
+const freeGun=()=>isTouch&&!mouseAim;
 // Finger movement across the screen, as an angle of the turret.
-const swing=dx=>dx*2.8/Math.max(320,window.innerWidth);
+const swing=dx=>dx*4.5/Math.max(320,window.innerWidth);
 function dragAim(dx,dy){
   if(Math.hypot(dx,dy)<14)return false;
   aimDir=Math.atan2(dx,dy);return true;
@@ -1564,7 +1566,7 @@ canvas.addEventListener('pointermove',e=>{
     if(e.pointerType!=='mouse'){mouseAim=false;lookYaw=wrapAngle(lookYaw-swing(dx));}
     else lookYaw=wrapAngle(lookYaw-dx*5/Math.max(320,window.innerWidth));
     lookX=e.clientX;lookWait=2.5;
-    if(autoRun)runDir=wrapAngle(camYaw+lookYaw);
+    if(autoRun&&!freeGun())runDir=wrapAngle(camYaw+lookYaw);
     return;
   }
   if(e.pointerId===aimId){if(dragAim(e.clientX-aimStart.x,e.clientY-aimStart.y))aimMoved=true;return;}
@@ -1660,6 +1662,8 @@ function newBattle(){
   player={x:0,z:0,radius:2.1,h:Math.PI,aim:Math.PI,hp:100,maxHp:100,speed:14,damage:30,reload:.48,cool:0,shots:1,pierce:0,regen:0,shield:0,rapid:0,lives:3,down:0,
     bombs:2,turbos:1,guards:1,turbo:0,stuck:0};
   Object.assign(player,playerTank());
+  // Every battle opens looking the way the tank faces.
+  camYaw=player.h;
   startWave();
   updateCamera(1,true);
   placeTank(player);
@@ -2087,8 +2091,8 @@ function updatePlayer(dt){
     // While locked, the stick only steers; pulling it back lets go.
     if(autoRun){if(down||stick.y>.5)setRun(false);else drive=1;}
     if(autoRun){
-      // The stick turns the drive and the view together; a swipe turns the drive to where you look.
-      runDir=wrapAngle(runDir-turn*2.5*dt);camYaw=wrapAngle(camYaw-turn*2.5*dt);
+      // The stick steers. By touch the view holds still; on a computer it turns along, and looking round steers too.
+      runDir=wrapAngle(runDir-turn*2.5*dt);if(!freeGun())camYaw=wrapAngle(camYaw-turn*2.5*dt);
       p.h=wrapAngle(turnToward(p.h,runDir,2.5*dt));
     }else p.h=wrapAngle(p.h-turn*2.5*dt);
     if(Math.abs(drive)>.1){
@@ -2277,7 +2281,7 @@ function updateCamera(dt,snap){
   const tall=Math.max(0,1-camera.aspect);
   camZoom=snap?settings.zoom:camZoom+(settings.zoom-camZoom)*(1-Math.exp(-9*dt));
   const turning=(keys.KeyE?1:0)-(keys.KeyQ?1:0);
-  if(turning){lookYaw=wrapAngle(lookYaw-turning*2.6*dt);lookWait=2.5;if(autoRun)runDir=wrapAngle(camYaw+lookYaw);}
+  if(turning){lookYaw=wrapAngle(lookYaw-turning*2.6*dt);lookWait=2.5;if(autoRun&&!freeGun())runDir=wrapAngle(camYaw+lookYaw);}
   else if(lookId===null&&!manualAim()&&!autoRun){if(lookWait>0)lookWait-=dt;else lookYaw*=Math.exp(-3*dt);}
   kick*=Math.exp(-11*dt);
   // How far off the camera sits: 1 at the usual zoom (.7), further below it, closer above.
@@ -2293,7 +2297,7 @@ function updateCamera(dt,snap){
   if(Math.abs(camera.fov-fov)>.05){camera.fov=snap?fov:camera.fov+(fov-camera.fov)*k;camera.updateProjectionMatrix();}
   if(settings.view==='soldier'){
     // Head out of the hatch: the soldier's own eyes, over the gun.
-    if(!autoRun)camYaw=snap?player.h:camYaw+wrapAngle(player.h-camYaw)*(1-Math.exp(-5*dt));
+    if(!autoRun&&!freeGun())camYaw=snap?player.h:camYaw+wrapAngle(player.h-camYaw)*(1-Math.exp(-5*dt));
     const yaw=camYaw+lookYaw,sin=Math.sin(yaw),cos=Math.cos(yaw),back=4.6+kick*.6;
     const x=player.x-sin*back+jx*.3,z=player.z-cos*back+jz*.3;
     const eye=Math.max(under+5.3,groundY(x,z)+2.5)+kick*.12;
@@ -2302,7 +2306,7 @@ function updateCamera(dt,snap){
     camera.lookAt(player.x+sin*20,under+1.2+rise,player.z+cos*20);
     camFocus.set(player.x+sin*14,under,player.z+cos*14);
   }else if(settings.view==='chase'){
-    if(!autoRun)camYaw=snap?player.h:camYaw+wrapAngle(player.h-camYaw)*(1-Math.exp(-5*dt));
+    if(!autoRun&&!freeGun())camYaw=snap?player.h:camYaw+wrapAngle(player.h-camYaw)*(1-Math.exp(-5*dt));
     const sin=Math.sin(camYaw+lookYaw),cos=Math.cos(camYaw+lookYaw);
     let back=(17+tall*10)*far,height=(9+tall*7)*far*(1+Math.max(0,far-1)*.2);
     // Climb above a house or a tree that would hide the tank.
